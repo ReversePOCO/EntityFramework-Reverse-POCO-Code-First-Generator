@@ -21,7 +21,7 @@ namespace Efrpg.Gui.Tests
             var configuration = TemplateConfiguration.ReadFrom(Shipped(), "Fallback");
 
             Assert.That(configuration.Database.Name, Is.EqualTo("SqlServer"));
-            Assert.That(configuration.Template.Name, Is.EqualTo("EfCore10"));
+            Assert.That(configuration.Template.Name, Is.EqualTo("EfCore11"));
             Assert.That(configuration.ConnectionString, Is.EqualTo(DatabaseTarget.Default.ConnectionString));
             Assert.That(configuration.DbContextName, Is.EqualTo("MyDbContext"));
         }

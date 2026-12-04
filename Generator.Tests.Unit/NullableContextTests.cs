@@ -82,6 +82,7 @@ namespace Generator.Tests.Unit
         [TestCase(TemplateType.EfCore8)]
         [TestCase(TemplateType.EfCore9)]
         [TestCase(TemplateType.EfCore10)]
+        [TestCase(TemplateType.EfCore11)]
         public void GenerateFactory_EfCore8Plus_WithoutNullForgiving_BracketsTheNullableAnnotation(TemplateType templateType)
         {
             // Arrange

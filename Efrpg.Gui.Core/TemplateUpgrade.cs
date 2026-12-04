@@ -397,7 +397,7 @@ namespace Efrpg.Gui
             var after = match.Groups["lead"].Value + "TemplateType.EfCore8";
 
             Record("v4 generates for EF Core 8 and later only. The template type is moved to EfCore8; make sure the " +
-                   "project itself is on EF Core 8 or later, and pick EfCore9 or EfCore10 if it is.",
+                   "project itself is on EF Core 8 or later, and pick EfCore9, EfCore10 or EfCore11 if it is.",
                 match.Value.Trim(), after.Trim());
 
             return text.Substring(0, match.Index) + after + text.Substring(match.Index + match.Length);

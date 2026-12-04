@@ -136,6 +136,7 @@
     <Compile Include="MinMaxValueCacheTests.cs" />
     <Compile Include="NullableReverseNavigationTests.cs" />
     <Compile Include="NullableContextTests.cs" />
+    <Compile Include="TemplateTypeVersionTests.cs" />
     <None Include="DocSamples\README.md" />
     <None Include="DocSamples\build_index.py" />
     <None Include="DocSamples\index_header.md" />
