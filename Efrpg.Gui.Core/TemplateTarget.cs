@@ -31,6 +31,7 @@ namespace Efrpg.Gui
         /// <summary>Newest first, then EF6.</summary>
         public static IReadOnlyList<TemplateTarget> All { get; } = new[]
         {
+            new TemplateTarget("EfCore11", "EF Core 11"),
             new TemplateTarget("EfCore10", "EF Core 10"),
             new TemplateTarget("EfCore9",  "EF Core 9"),
             new TemplateTarget("EfCore8",  "EF Core 8"),

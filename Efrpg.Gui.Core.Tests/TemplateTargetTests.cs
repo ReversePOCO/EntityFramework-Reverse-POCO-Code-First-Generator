@@ -23,7 +23,7 @@ namespace Efrpg.Gui.Tests
         [Test]
         public void TheDefaultIsTheNewestTemplateAsTheShippedTemplateAlreadySays()
         {
-            Assert.That(TemplateTarget.Default.Name, Is.EqualTo("EfCore10"));
+            Assert.That(TemplateTarget.Default.Name, Is.EqualTo("EfCore11"));
         }
 
         [Test]

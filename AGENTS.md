@@ -18,7 +18,7 @@ The generator is distributed as a VSIX (Visual Studio Extension) containing a T4
 - **`Generator.Tests.Unit.EFCore/`** — EF Core-specific unit tests (targets `net8.0`).
 - **`Generator.Tests.Integration/`** — Integration tests that actually connect to SQL Server and write generated files to `~/Documents`.
 - **`Generator.Tests.Common/`** — Shared test constants and helpers (`netstandard2.0`).
-- **`Tester.Integration.EFCore8/`, `EFCore9/`, `Ef6/`** — Projects that consume the generated output and verify it compiles/runs correctly.
+- **`Tester.Integration.EFCore8/`, `EFCore9/`, `EFCore10/`, `EFCore11/`, `Ef6/`** — Projects that consume the generated output and verify it compiles/runs correctly.
 - **`Tester.Repository/`**, **`Tester.BusinessLogic.EfCore/`** — Support projects for integration testing.
 
 ## Key Architecture
@@ -98,7 +98,7 @@ Note the connection string is also sitting in plaintext in the user's `Database.
 
 ### Template Types
 
-- `TemplateType.EfCore9` / `EfCore8` → uses `TemplateEfCore8` class with Mustache templates inline in C#
+- `TemplateType.EfCore11` / `EfCore10` / `EfCore9` / `EfCore8` → uses `TemplateEfCore8` class with Mustache templates inline in C#. Version-specific output is gated with `Settings.IsEfCore10Plus()` / `IsEfCore11Plus()` etc.
 - `TemplateType.Ef6` → uses `TemplateEf6` class
 
 ## Build Commands

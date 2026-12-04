@@ -62,6 +62,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tester.Integration.EFCore9"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tester.Integration.EFCore10", "Tester.Integration.EFCore10\Tester.Integration.EFCore10.csproj", "{B48E2C35-28CB-4479-BFA6-4709348979FB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tester.Integration.EFCore11", "Tester.Integration.EFCore11\Tester.Integration.EFCore11.csproj", "{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "MySQL", "MySQL", "{766C9BE1-8089-4960-AA4F-62CF98B2EF9B}"
 	ProjectSection(SolutionItems) = preProject
 		TestDatabases\MySQL\docker-compose.yml = TestDatabases\MySQL\docker-compose.yml
@@ -355,6 +357,26 @@ Global
 		{B48E2C35-28CB-4479-BFA6-4709348979FB}.Release|x64.Build.0 = Release|Any CPU
 		{B48E2C35-28CB-4479-BFA6-4709348979FB}.Release|x86.ActiveCfg = Release|Any CPU
 		{B48E2C35-28CB-4479-BFA6-4709348979FB}.Release|x86.Build.0 = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|ARM64.ActiveCfg = Debug|ARM64
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|ARM64.Build.0 = Debug|ARM64
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|Mixed Platforms.ActiveCfg = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|Mixed Platforms.Build.0 = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|x64.Build.0 = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Debug|x86.Build.0 = Debug|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|ARM64.ActiveCfg = Release|ARM64
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|ARM64.Build.0 = Release|ARM64
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|Mixed Platforms.ActiveCfg = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|Mixed Platforms.Build.0 = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|x64.ActiveCfg = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|x64.Build.0 = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|x86.ActiveCfg = Release|Any CPU
+		{FED55C36-A3C4-4FD8-B6E4-D36127E3A049}.Release|x86.Build.0 = Release|Any CPU
 		{D0A23E68-4E5B-4180-A716-98685CFB2E7E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{D0A23E68-4E5B-4180-A716-98685CFB2E7E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D0A23E68-4E5B-4180-A716-98685CFB2E7E}.Debug|ARM64.ActiveCfg = Debug|ARM64

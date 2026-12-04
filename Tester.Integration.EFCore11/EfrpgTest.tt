@@ -1,0 +1,191 @@
+<#@ include file ="..\EntityFramework.Reverse.POCO.Generator\EF.Reverse.POCO.v4.ttinclude" #>
+<#
+    // Please make changes to the settings below.
+    // All you have to do is save this file, and the output file(s) are generated. Compiling does not regenerate the file(s).
+    // A course for the older v2 generator is available on Pluralsight at https://www.pluralsight.com/courses/code-first-entity-framework-legacy-databases
+
+    // Settings ***************************************************************************************************************************
+    // Only the most popular settings are listed below.
+    // Either override Settings.* here, or edit the Settings, FilterSettings and DbContextFilter classes located at the top of EF.Reverse.POCO.v4.ttinclude
+    
+    // For help on the various Types below, please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Common-Settings.*Types-explained
+    // The following entries are the only required settings.
+    Settings.DatabaseType                 = DatabaseType.SqlServer;
+    Settings.TemplateType                 = TemplateType.EFCore11; 
+    Settings.UseMappingTables             = true; // If true, mapping will be used, and no mapping tables will be generated. If false, all tables will be generated.
+    Settings.ConnectionString             = "Data Source=(local);Initial Catalog=EfrpgTest;Integrated Security=True;MultipleActiveResultSets=True;Encrypt=false;TrustServerCertificate=true";
+    Settings.ConnectionStringActions      = ".EnableRetryOnFailure(maxRetryCount: 10, maxRetryDelay: TimeSpan.FromSeconds(30), errorNumbersToAdd: null)"; // EFCore only
+    Settings.ConnectionStringName         = "MyDbContext"; // ConnectionString key as specified in your app.config/web.config/appsettings.json
+    Settings.DbContextName                = "V11EfrpgTestDbContext"; // Class name for the DbContext to be generated. Note: If generating separate files, please give the db context a different name from this tt filename.
+    Settings.OnConfiguration              = OnConfiguration.ConnectionString; // EFCore only. Determines the code generated within DbContext.OnConfiguration(). Please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/OnConfiguration    Settings.GenerateSeparateFiles   = false;
+    Settings.GenerateSeparateFiles        = false;
+    Settings.Namespace                    = "V11EfrpgTest"; // Override the default namespace here
+    Settings.UseFileScopedNamespaces      = true; // If true, uses C# 10 file-scoped namespace syntax (namespace X;) instead of block-scoped (namespace X { })
+    Settings.AddUnitTestingDbContext      = true; // Will add a FakeDbContext and FakeDbSet for easy unit testing. Read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/FakeDbContext
+    Settings.FakeDbContextInDebugOnlyMode = true; // If true, wraps Fake* classes in #if DEBUG / #endif so they are excluded from Release builds.
+    Settings.TrimCharFields               = true; // EF Core option only. If true, will TrimEnd() 'char' fields when read from the database.
+    Settings.DisableGeographyTypes        = false;
+    Settings.GenerateHasDefaultValueSql   = true; // EFCore only. If true, will emit .HasDefaultValueSql() in the entity configuration for columns with a SQL default, making defaults queryable via EF model reflection.
+
+
+    // Elements to generate ***************************************************************************************************************
+    // Add the elements that should be generated when the template is executed.
+    // Multiple projects can be used that separate the different concerns.
+    Settings.ElementsToGenerate = Elements.Poco | Elements.Context | Elements.Interface | Elements.PocoConfiguration | Elements.Enum;
+
+    // Generate files in sub-folders ******************************************************************************************************
+    // (Settings.GenerateSeparateFiles = true)
+    Settings.ContextFolder           = @"EfrpgTestData"; // Sub-folder you would like your DbContext to be added to.              e.g. @"Data"
+    Settings.InterfaceFolder         = @"EfrpgTestData\Interface"; // Sub-folder you would like your Interface to be added to.              e.g. @"Data\Interface"
+    Settings.PocoFolder              = @"EfrpgTestData\Entities"; // Sub-folder you would like your Poco's to be added to.                 e.g. @"Data\Entities"
+    Settings.PocoConfigurationFolder = @"EfrpgTestData\Configuration"; // Sub-folder you would like your Configuration mappings to be added to. e.g. @"Data\Configuration"
+    
+    Settings.DbContextClassModifiers = "public partial"; // "public partial";
+
+    // Filtering **************************************************************************************************************************
+    // Filtering can now be done via one or more Regex's and one or more functions.
+    // Gone are the days of a single do-it-all regex, you can now split them up into many smaller Regex's.
+    // You can have as many as you like, and mix and match them.
+    // These settings are used by the DbContextFilter class.
+    // For further information please visit https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Filtering
+    // Filtering is done via the FilterSettings and DbContextFilter classes.
+    // Override the filters here, or edit directly the FilterSettings and DbContextFilter classes located at the top of EF.Reverse.POCO.v4.ttinclude
+    FilterSettings.Reset();
+    FilterSettings.AddDefaults();
+
+    // Examples:
+    FilterSettings.IncludeViews                 = true;
+    FilterSettings.IncludeSynonyms              = true;
+    FilterSettings.IncludeStoredProcedures      = true;
+    FilterSettings.IncludeTableValuedFunctions  = true; // If true, for EF6 install the "EntityFramework.CodeFirstStoreFunctions" NuGet Package.
+    FilterSettings.IncludeScalarValuedFunctions = true;
+    
+    // For testing sequence inclusion
+    //FilterSettings.TableFilters.Add(new RegexIncludeFilter("^SequenceTestPartTwo$")); // This includes any remaining tables with names beginning with 'customer'
+
+    // Create enumerations from database tables
+    // List the enumeration tables you want read and generated for
+    Settings.Enumerations = new List<EnumerationSettings>
+    {
+        new EnumerationSettings
+        {
+            Name       = "DaysOfWeek",          // Enum to generate. e.g. "DaysOfWeek" would result in "public enum DaysOfWeek {...}" if the GroupField is set to a value then {GroupField} must be used in this name. e.g. "DaysOfWeek{GroupField}"
+            Table      = "EnumTest.DaysOfWeek", // Database table containing enum values. e.g. "DaysOfWeek"
+            NameField  = "TypeName",            // Column containing the name for the enum. e.g. "TypeName"
+            ValueField = "TypeId",              // Column containing the values for the enum. e.g. "TypeId"
+            GroupField = string.Empty           // [optional] Column containing the group name for the enum. This is used if multiple Enums are in the same table. if this is populated, use {GroupField} in the Name property. e.g. "{GroupField}Enum"
+        }
+    };
+
+    // #888 Stored procedure return columns typed as enums. EnumTest.GetDaysOfWeek returns EnumId (matched by the
+    // definition scoped to the procedure) and a nullable AlternateEnumId (matched by the "*" definition). Neither
+    // definition touches a table: no EnumTest table has an AlternateEnumId column, and OpenDays.EnumId is only
+    // matched by a "*" or "OpenDays" entry.
+    Settings.AddEnumDefinitions = delegate (List<EnumDefinition> enumDefinitions)
+    {
+        enumDefinitions.Add(new EnumDefinition { Schema = "EnumTest", Table = "GetDaysOfWeek", Column = "EnumId",          EnumType = "DaysOfWeek" });
+        enumDefinitions.Add(new EnumDefinition { Schema = "EnumTest", Table = "*",             Column = "AlternateEnumId", EnumType = "DaysOfWeek" });
+    };
+
+    // #833 MultipleReturnColumnsFromTempTable selects from a #temp table, which SET FMTONLY discovery cannot see, so
+    // it would return int. Mapped, it returns the hand-written TempTableResult in TempTableResult.cs.
+    Settings.StoredProcedureReturnTypes.Add("MultipleReturnColumnsFromTempTable", "TempTableResult");
+
+    Settings.AddOwnedEntityMappings = delegate (List<OwnedEntityMapping> mappings)
+    {
+        // Customer table: two Address-typed owned entities (billing + shipping).
+        // ShippingAddress_Postcode is NULL vs BillingAddress_Postcode NOT NULL — billing wins on deduplication.
+        mappings.Add(new OwnedEntityMapping
+        {
+            Schema       = Settings.DefaultSchema,
+            Table        = "Customer",
+            ColumnPrefix = "BillingAddress_",
+            PropertyName = "BillingAddress",
+            PropertyType = "Address"
+        });
+        mappings.Add(new OwnedEntityMapping
+        {
+            Schema       = Settings.DefaultSchema,
+            Table        = "Customer",
+            ColumnPrefix = "ShippingAddress_",
+            PropertyName = "ShippingAddress",
+            PropertyType = "Address"
+        });
+
+        // Invoice table: Money value object (decimal + fixed-length char).
+        mappings.Add(new OwnedEntityMapping
+        {
+            Schema       = Settings.DefaultSchema,
+            Table        = "Invoice",
+            ColumnPrefix = "TotalAmount_",
+            PropertyName = "TotalAmount",
+            PropertyType = "Money"
+        });
+    };
+
+    Settings.UpdateColumn = delegate (Column column, Table table, List<EnumDefinition> enumDefinitions, List<JsonColumnMapping> jsonColumnMappings)
+    {
+        // Make property partial, see https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Partial-properties
+        // if (table.NameHumanCase.Equals("AbOrderLinesAb", StringComparison.InvariantCultureIgnoreCase) && column.NameHumanCase.Equals("Sku", StringComparison.InvariantCultureIgnoreCase))
+        //    column.IsPartial = true;
+
+        // Perform Enum property type replacement
+        if (enumDefinitions != null)
+        {
+            var enumDefinition = enumDefinitions.FirstOrDefault(e =>
+                (e.Schema.Equals(table.Schema.DbName, StringComparison.InvariantCultureIgnoreCase)) &&
+                (e.Table == "*" || e.Table.Equals(table.DbName, StringComparison.InvariantCultureIgnoreCase) || e.Table.Equals(table.NameHumanCase, StringComparison.InvariantCultureIgnoreCase)) &&
+                (e.Column.Equals(column.DbName, StringComparison.InvariantCultureIgnoreCase) || e.Column.Equals(column.NameHumanCase, StringComparison.InvariantCultureIgnoreCase)));
+
+            if (enumDefinition != null)
+            {
+                column.PropertyType = enumDefinition.EnumType;
+                if (!string.IsNullOrEmpty(column.Default))
+                    column.Default = "(" + enumDefinition.EnumType + ") " + column.Default;
+            }
+        }
+
+        // Use ExtendedProperties dictionary to access specific extended property by name
+        // Example: Add JsonPropertyName attribute from extended property
+        // In SQL Server, set extended property: EXEC sp_addextendedproperty @name = N'JsonPropertyName', @value = N'id', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'YourTable', @level2type = N'COLUMN', @level2name = N'SystemId'
+        Settings.ApplyJsonPropertyNameAttribute(column);
+    };
+
+    FilterSettings.CheckSettings();
+    Inflector.IgnoreWordsThatEndWith = new List<string> { "Status", "To", "Data" };
+    Inflector.PluralisationService = new EnglishPluralizationService();
+    var outer = (GeneratedTextTransformation) this;
+    var fileManagement = new FileManagementService(outer);
+
+    EfrpgResult toolResult = null;
+    var efrpgToolOk = true;
+    try
+    {
+        // Connection strings are passed to the tool over stdin, never on the command line, so they stay out of
+        // process listings and command-line audit logs. See SecretsXml and EfrpgToolRunner.
+        toolResult = EfrpgToolRunner.ReadDatabase(
+            FilterSettings.IncludeStoredProcedures || FilterSettings.IncludeTableValuedFunctions || FilterSettings.IncludeScalarValuedFunctions,
+            FilterSettings.IncludeSynonyms);
+    }
+    catch (Exception efrpgEx)
+    {
+        fileManagement.Error("// -----------------------------------------------------------------------------------------");
+        if (efrpgEx is System.ComponentModel.Win32Exception)
+            fileManagement.Error("// efrpg tool not found. Install it with: dotnet tool install -g Efrpg");
+        else
+            fileManagement.Error("// efrpg tool reported an error:");
+        fileManagement.Error("// " + efrpgEx.Message.Replace("\r\n", " ").Replace("\n", " "));
+        fileManagement.Error("// -----------------------------------------------------------------------------------------");
+        efrpgToolOk = false;
+    }
+
+    if (efrpgToolOk)
+    {
+        var generator = GeneratorFactory.Create(toolResult, fileManagement);
+        if (generator != null && generator.InitialisationOk)
+        {
+            generator.ReadDatabase();
+            generator.GenerateCode();
+        }
+        fileManagement.Process(true);
+    }#>

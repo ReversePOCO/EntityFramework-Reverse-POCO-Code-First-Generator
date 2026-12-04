@@ -14,6 +14,7 @@ namespace Efrpg.Templates
                 case TemplateType.EfCore8:
                 case TemplateType.EfCore9:
                 case TemplateType.EfCore10:
+                case TemplateType.EfCore11:
                     return new TemplateEfCore8();
 
                 default:
