@@ -1,7 +1,7 @@
 <#@ include file ="..\EntityFramework.Reverse.POCO.Generator\EF.Reverse.POCO.v4.ttinclude" #>
 <#
     Settings.DatabaseType            = DatabaseType.SqlServer;
-    Settings.TemplateType            = TemplateType.EFCore11;
+    Settings.TemplateType            = TemplateType.EfCore11;
     Settings.ConnectionString        = Environment.GetEnvironmentVariable("ReversePoco", EnvironmentVariableTarget.User);
     Settings.ConnectionStringName    = "AzureContext";
     Settings.DbContextName           = "AzureContext";
@@ -16,7 +16,7 @@
     FilterSettings.IncludeStoredProcedures      = false;
     FilterSettings.IncludeTableValuedFunctions  = false;
     FilterSettings.IncludeScalarValuedFunctions = false;
-    FilterSettings.TableFilters.Add(new RegexIncludeFilter("^(Country|NotificationType|Testing_EFCore11)$"));
+    FilterSettings.TableFilters.Add(new RegexIncludeFilter("^(Country|NotificationType|Testing_EfCore11)$"));
 
     Settings.ElementsToGenerate = Elements.Poco | Elements.Context | Elements.Interface | Elements.PocoConfiguration | Elements.Enum;
 
@@ -71,7 +71,7 @@
         jsonColumnMappings.Add(new JsonColumnMapping
         {
             Schema = Settings.DefaultSchema,
-            Table = "Testing_EFCore11",
+            Table = "Testing_EfCore11",
             Column = "ShippingAddress",
             PropertyType = "AzureShippingAddress",
             AdditionalNamespace = null,

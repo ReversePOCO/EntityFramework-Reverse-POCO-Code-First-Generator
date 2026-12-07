@@ -2,7 +2,7 @@
 <#
     // Separate files, with every enum written to the one file Settings.EnumsFileName names (#770)
     Settings.DatabaseType             = DatabaseType.SqlServer; // SqlServer, SQLite, PostgreSQL, MySql, Oracle
-    Settings.TemplateType             = TemplateType.EFCore11;
+    Settings.TemplateType             = TemplateType.EfCore11;
     Settings.ConnectionString         = "Data Source=(local);Initial Catalog=EfrpgTest;Integrated Security=True;Encrypt=false;TrustServerCertificate=true";
     Settings.ConnectionStringName     = "EfCoreDatabase"; // ConnectionString key as specified in your app.config/web.config/appsettings.json
     Settings.DbContextName            = "EnumsFileDbContext"; // Class name for the DbContext to be generated.
