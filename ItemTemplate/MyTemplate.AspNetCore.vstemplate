@@ -1,0 +1,23 @@
+<VSTemplate Version="3.0.0" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005" Type="Item">
+    <TemplateData>
+        <DefaultName>Database.tt</DefaultName>
+        <Name>EntityFramework Reverse POCO Code First Generator</Name>
+        <Description>Reverse engineers an existing database and generates EntityFramework Code First POCO classes, Configuration mappings and DbContext.</Description>
+        <TemplateGroupID>AspNetCore</TemplateGroupID>
+        <ProjectType>CSharp</ProjectType>
+        <ShowByDefault>false</ShowByDefault>
+        <SortOrder>10</SortOrder>
+        <Icon>TemplateIcon.ico</Icon>
+        <PreviewImage>PreviewImage.png</PreviewImage>
+        <NumberOfParentCategoriesToRollUp>1</NumberOfParentCategoriesToRollUp>
+        <Version>4.0.54</Version>
+    </TemplateData>
+    <TemplateContent>
+        <ProjectItem SubType="" TargetFileName="$fileinputname$.tt" ReplaceParameters="false">Database.tt</ProjectItem>
+        <ProjectItem SubType="" TargetFileName="EF.Reverse.POCO.v4.ttinclude" ReplaceParameters="false">EF.Reverse.POCO.v4.ttinclude</ProjectItem>
+    </TemplateContent>
+    <WizardExtension>
+        <Assembly>EntityFramework Reverse POCO Generator, Version=4.0.54.0, Culture=neutral, PublicKeyToken=null</Assembly>
+        <FullClassName>EntityFramework_Reverse_POCO_Generator.ReversePocoWizard</FullClassName>
+    </WizardExtension>
+</VSTemplate>

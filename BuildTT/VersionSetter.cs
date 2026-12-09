@@ -6,6 +6,22 @@ namespace BuildTT
 {
     public class VersionSetter
     {
+        // Add - New Item offers an item template only to projects matching its ProjectType and TemplateGroupID, and a
+        // .vstemplate holds one of each, so the same template ships once per kind of C# project. The registrations copy
+        // the ones Visual Studio uses for its own Text Template:
+        //   - Plain C#: SDK-style class libraries, console, worker, WPF, WinForms and test projects.
+        //   - The AspNetCore group: ASP.NET Core and Blazor projects list only templates in it. ShowByDefault=false
+        //     keeps this copy out of every other project, which already gets the plain one.
+        //   - Web with a C# subtype: classic ASP.NET Web Application and Web Site projects on .NET Framework.
+        // The suffix names the .vstemplate and its zip. Every zip must also be an IncludeInVSIX Content item in the VSIX
+        // project, or the VSSDK never puts it in the template manifest.
+        private static readonly (string Suffix, string[] Targeting)[] ItemTemplateRegistrations =
+        {
+            ("",            new[] { "<ProjectType>CSharp</ProjectType>" }),
+            (".AspNetCore", new[] { "<TemplateGroupID>AspNetCore</TemplateGroupID>", "<ProjectType>CSharp</ProjectType>", "<ShowByDefault>false</ShowByDefault>" }),
+            (".Web",        new[] { "<ProjectType>Web</ProjectType>", "<ProjectSubType>CSharp</ProjectSubType>" })
+        };
+
         private readonly string _root;
         private readonly string _version;
 
@@ -17,7 +33,8 @@ namespace BuildTT
 
         public void SetVersions()
         {
-            UpdateVstemplate();
+            foreach (var registration in ItemTemplateRegistrations)
+                UpdateVstemplate(registration.Suffix, registration.Targeting);
             UpdateVsixManifest();
 
             // Deliberately does NOT stamp the efrpg dotnet tool, which lives in its own repository and versions
@@ -25,18 +42,24 @@ namespace BuildTT
             // version.txt - see the "Wire format contract" section of AGENTS.md.
 
             DeleteFiles(Path.Combine(_root, "ItemTemplate\\ItemTemplates"), "*");
+            foreach (var registration in ItemTemplateRegistrations)
+            {
+                var zipName = "efrpoco" + registration.Suffix + ".zip";
+                var templateZip = Path.Combine(_root, "ItemTemplate\\ItemTemplates", zipName);
+                BuildEfrpocoZip(templateZip, "MyTemplate" + registration.Suffix + ".vstemplate");
+                File.Copy(templateZip, Path.Combine(_root, "EntityFramework Reverse POCO Generator\\ItemTemplates", zipName), true);
+            }
+
             var zipFile = Path.Combine(_root, "ItemTemplate\\ItemTemplates\\efrpoco.zip");
-            BuildEfrpocoZip(zipFile);
             File.Copy(Path.Combine(_root, "LICENSE"), Path.Combine(_root, "ItemTemplate\\license.txt"), true);
 
-            File.Copy(zipFile, Path.Combine(_root, "EntityFramework Reverse POCO Generator\\ItemTemplates\\efrpoco.zip"), true);
             File.Copy(zipFile, Path.Combine(_root, "EntityFramework Reverse POCO Generator\\ItemTemplates\\CSharp\\Data\\1033\\efrpoco.zip"), true);
             File.Copy(zipFile, Path.Combine(_root, "EntityFramework Reverse POCO Generator\\ItemTemplates\\CSharp\\1033\\efrpoco.zip"), true);
         }
 
-        private void UpdateVstemplate()
+        private void UpdateVstemplate(string suffix, string[] targeting)
         {
-            var filename = Path.Combine(_root, "ItemTemplate\\MyTemplate.vstemplate");
+            var filename = Path.Combine(_root, "ItemTemplate\\MyTemplate" + suffix + ".vstemplate");
             using (var tt = File.CreateText(filename))
             {
                 tt.WriteLine("<VSTemplate Version=\"3.0.0\" xmlns=\"http://schemas.microsoft.com/developer/vstemplate/2005\" Type=\"Item\">");
@@ -44,7 +67,8 @@ namespace BuildTT
                 tt.WriteLine("        <DefaultName>Database.tt</DefaultName>");
                 tt.WriteLine("        <Name>EntityFramework Reverse POCO Code First Generator</Name>");
                 tt.WriteLine("        <Description>Reverse engineers an existing database and generates EntityFramework Code First POCO classes, Configuration mappings and DbContext.</Description>");
-                tt.WriteLine("        <ProjectType>CSharp</ProjectType>");
+                foreach (var element in targeting)
+                    tt.WriteLine("        " + element);
                 tt.WriteLine("        <SortOrder>10</SortOrder>");
                 tt.WriteLine("        <Icon>TemplateIcon.ico</Icon>");
                 tt.WriteLine("        <PreviewImage>PreviewImage.png</PreviewImage>");
@@ -138,7 +162,7 @@ namespace BuildTT
             }
         }
 
-        private void BuildEfrpocoZip(string zipfile)
+        private void BuildEfrpocoZip(string zipfile, string vstemplateFile)
         {
             using (var zipToOpen = new FileStream(zipfile, FileMode.Create))
             {
@@ -146,7 +170,7 @@ namespace BuildTT
                 {
                     CreateZipFile(archive, "Database.tt", Path.Combine(_root, "EntityFramework.Reverse.POCO.Generator\\Database.tt"));
                     CreateZipFile(archive, "EF.Reverse.POCO.v4.ttinclude", Path.Combine(_root, "EntityFramework.Reverse.POCO.Generator\\EF.Reverse.POCO.v4.ttinclude"));
-                    CreateZipFile(archive, "MyTemplate.vstemplate", Path.Combine(_root, "ItemTemplate\\MyTemplate.vstemplate"));
+                    CreateZipFile(archive, "MyTemplate.vstemplate", Path.Combine(_root, "ItemTemplate", vstemplateFile));
                     CreateZipFile(archive, "PreviewImage.png", Path.Combine(_root, "EntityFramework Reverse POCO Generator\\PreviewImage.png"));
                     CreateZipFile(archive, "TemplateIcon.ico", Path.Combine(_root, "EntityFramework Reverse POCO Generator\\TemplateIcon.ico"));
                 }
