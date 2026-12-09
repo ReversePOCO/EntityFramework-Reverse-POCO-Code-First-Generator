@@ -529,7 +529,7 @@
                 // so we can match against NameHumanCase (which has underscores removed and is PascalCase)
                 var normalizedPrefix = Regex.Replace(
                     mapping.ColumnPrefix.TrimEnd('_', ' ', '-'),
-                    @"[^a-zA-Z0-9]", string.Empty);
+                    @"[^\p{L}\p{Nd}]", string.Empty);
 
                 foreach (var col in matchedColumns)
                 {
@@ -2135,8 +2135,8 @@
                 return string.Empty;
 
             var sb = new StringBuilder(30);
-            str = Regex.Replace(str, @"[^a-zA-Z0-9]", " "); // Anything that is not a letter or digit, convert to a space
-            str = Regex.Replace(str, @"([A-Z])([A-Z])([a-z])|([a-z])([A-Z])", "$1$4 $2$3$5"); // Add space between case changes
+            str = Regex.Replace(str, @"[^\p{L}\p{Nd}]", " "); // Anything that is not a letter or digit, convert to a space
+            str = Regex.Replace(str, @"(\p{Lu})(\p{Lu})(\p{Ll})|(\p{Ll})(\p{Lu})", "$1$4 $2$3$5"); // Add space between case changes
             
             var hasUpperCased = false;
             var lastChar = '\0';
@@ -7463,7 +7463,7 @@
             if (string.IsNullOrEmpty(word))
                 return string.Empty;
 
-            var s = Regex.Replace(ToHumanCase(AddUnderscores(word)), @"\b([a-z])",
+            var s = Regex.Replace(ToHumanCase(AddUnderscores(word)), @"\b(\p{Ll})",
                 match => match.Captures[0].Value.ToUpperInvariant());
             var digit = false;
             var sb = new StringBuilder(word.Length + 1);
@@ -7512,8 +7512,8 @@
 
             return Regex.Replace(
                 Regex.Replace(
-                    Regex.Replace(pascalCasedWord, @"([A-Z]+)([A-Z][a-z])", "$1_$2"),
-                    @"([a-z\d])([A-Z])", "$1_$2"),
+                    Regex.Replace(pascalCasedWord, @"(\p{Lu}+)(\p{Lu}\p{Ll})", "$1_$2"),
+                    @"([\p{Ll}\d])(\p{Lu})", "$1_$2"),
                 @"[-\s]", "_")
                 .ToLowerInvariant();
         }

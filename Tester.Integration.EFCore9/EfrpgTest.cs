@@ -151,7 +151,7 @@ namespace V9EfrpgTest
         DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
         DbSet<WVN_VArticle> WVN_VArticles { get; set; } // v_Articles
-        DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         int SaveChanges();
         int SaveChanges(bool acceptAllChangesOnSuccess);
@@ -540,7 +540,7 @@ namespace V9EfrpgTest
         public DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         public DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
         public DbSet<WVN_VArticle> WVN_VArticles { get; set; } // v_Articles
-        public DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        public DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -689,7 +689,7 @@ namespace V9EfrpgTest
             modelBuilder.ApplyConfiguration(new ViewWithSpaceConfiguration());
             modelBuilder.ApplyConfiguration(new WVN_ArticleConfiguration());
             modelBuilder.ApplyConfiguration(new WVN_VArticleConfiguration());
-            modelBuilder.ApplyConfiguration(new БрендытовараConfiguration());
+            modelBuilder.ApplyConfiguration(new БрендыТовараConfiguration());
 
             modelBuilder.Entity<ThisIsMemoryOptimised>().ToTable(t => t.IsMemoryOptimized());
 
@@ -2637,7 +2637,7 @@ namespace V9EfrpgTest
         public DbSet<ViewWithSpace> ViewWithSpaces { get; set; } = null!; // view with space
         public DbSet<WVN_Article> WVN_Articles { get; set; } = null!; // Articles
         public DbSet<WVN_VArticle> WVN_VArticles { get; set; } = null!; // v_Articles
-        public DbSet<Брендытовара> Брендытовара { get; set; } = null!; // Бренды товара
+        public DbSet<БрендыТовара> БрендыТовара { get; set; } = null!; // Бренды товара
 
         public FakeV9EfrpgTestDbContext()
         {
@@ -2762,7 +2762,7 @@ namespace V9EfrpgTest
             ViewWithSpaces = new FakeDbSet<ViewWithSpace>();
             WVN_Articles = new FakeDbSet<WVN_Article>("PkArticle");
             WVN_VArticles = new FakeDbSet<WVN_VArticle>();
-            Брендытовара = new FakeDbSet<Брендытовара>("Кодбренда");
+            БрендыТовара = new FakeDbSet<БрендыТовара>("КодБренда");
 
             InitializePartial();
         }
@@ -6350,12 +6350,12 @@ namespace V9EfrpgTest
     }
 
     // Бренды товара
-    public class Брендытовара
+    public class БрендыТовара
     {
-        public int Кодбренда { get; set; } // Код бренда (Primary key)
-        public string Наименованиебренда { get; set; } // Наименование бренда (length: 50)
-        public byte[] Логотипбренда { get; set; } // Логотип_бренда (length: 2147483647)
-        public byte[] Логотипбрендавертикальный { get; set; } // Логотип_бренда_вертикальный (length: 2147483647)
+        public int КодБренда { get; set; } // Код бренда (Primary key)
+        public string НаименованиеБренда { get; set; } // Наименование бренда (length: 50)
+        public byte[] ЛоготипБренда { get; set; } // Логотип_бренда (length: 2147483647)
+        public byte[] ЛоготипБрендаВертикальный { get; set; } // Логотип_бренда_вертикальный (length: 2147483647)
     }
 
 
@@ -8242,17 +8242,17 @@ namespace V9EfrpgTest
     }
 
     // Бренды товара
-    public class БрендытовараConfiguration : IEntityTypeConfiguration<Брендытовара>
+    public class БрендыТовараConfiguration : IEntityTypeConfiguration<БрендыТовара>
     {
-        public void Configure(EntityTypeBuilder<Брендытовара> builder)
+        public void Configure(EntityTypeBuilder<БрендыТовара> builder)
         {
             builder.ToTable("Бренды товара", "dbo");
-            builder.HasKey(x => x.Кодбренда).HasName("PK_Бренды").IsClustered();
+            builder.HasKey(x => x.КодБренда).HasName("PK_Бренды").IsClustered();
 
-            builder.Property(x => x.Кодбренда).HasColumnName(@"Код бренда").HasColumnType("int").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
-            builder.Property(x => x.Наименованиебренда).HasColumnName(@"Наименование бренда").HasColumnType("varchar(50)").IsRequired().IsUnicode(false).HasMaxLength(50);
-            builder.Property(x => x.Логотипбренда).HasColumnName(@"Логотип_бренда").HasColumnType("image(2147483647)").IsRequired(false).HasMaxLength(2147483647);
-            builder.Property(x => x.Логотипбрендавертикальный).HasColumnName(@"Логотип_бренда_вертикальный").HasColumnType("image(2147483647)").IsRequired(false).HasMaxLength(2147483647);
+            builder.Property(x => x.КодБренда).HasColumnName(@"Код бренда").HasColumnType("int").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
+            builder.Property(x => x.НаименованиеБренда).HasColumnName(@"Наименование бренда").HasColumnType("varchar(50)").IsRequired().IsUnicode(false).HasMaxLength(50);
+            builder.Property(x => x.ЛоготипБренда).HasColumnName(@"Логотип_бренда").HasColumnType("image(2147483647)").IsRequired(false).HasMaxLength(2147483647);
+            builder.Property(x => x.ЛоготипБрендаВертикальный).HasColumnName(@"Логотип_бренда_вертикальный").HasColumnType("image(2147483647)").IsRequired(false).HasMaxLength(2147483647);
         }
     }
 

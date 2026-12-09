@@ -129,7 +129,7 @@ Entities\ViewWithMultiplePeriod.cs
 Entities\ViewWithSpace.cs
 Entities\WVN_Article.cs
 Entities\WVN_VArticle.cs
-Entities\Брендытовара.cs
+Entities\БрендыТовара.cs
 Configuration\AConfiguration.cs
 Configuration\AarefConfiguration.cs
 Configuration\AbOrderLinesAbConfiguration.cs
@@ -249,7 +249,7 @@ Configuration\ViewWithMultiplePeriodConfiguration.cs
 Configuration\ViewWithSpaceConfiguration.cs
 Configuration\WVN_ArticleConfiguration.cs
 Configuration\WVN_VArticleConfiguration.cs
-Configuration\БрендытовараConfiguration.cs
+Configuration\БрендыТовараConfiguration.cs
 Entities\CarOptions.cs
 Entities\DaysOfWeek.cs
 Entities\ASimpleExampleReturnModel.cs

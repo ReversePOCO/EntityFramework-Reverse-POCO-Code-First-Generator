@@ -646,8 +646,8 @@ namespace Efrpg
                 return string.Empty;
 
             var sb = new StringBuilder(30);
-            str = Regex.Replace(str, @"[^a-zA-Z0-9]", " "); // Anything that is not a letter or digit, convert to a space
-            str = Regex.Replace(str, @"([A-Z])([A-Z])([a-z])|([a-z])([A-Z])", "$1$4 $2$3$5"); // Add space between case changes
+            str = Regex.Replace(str, @"[^\p{L}\p{Nd}]", " "); // Anything that is not a letter or digit, convert to a space
+            str = Regex.Replace(str, @"(\p{Lu})(\p{Lu})(\p{Ll})|(\p{Ll})(\p{Lu})", "$1$4 $2$3$5"); // Add space between case changes
             
             var hasUpperCased = false;
             var lastChar = '\0';

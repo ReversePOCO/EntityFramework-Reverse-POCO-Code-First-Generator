@@ -161,7 +161,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         public DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         public DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
         public DbSet<WVN_VArticle> WVN_VArticles { get; set; } // v_Articles
-        public DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        public DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -311,7 +311,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             modelBuilder.ApplyConfiguration(new ViewWithSpaceConfiguration());
             modelBuilder.ApplyConfiguration(new WVN_ArticleConfiguration());
             modelBuilder.ApplyConfiguration(new WVN_VArticleConfiguration());
-            modelBuilder.ApplyConfiguration(new БрендытовараConfiguration());
+            modelBuilder.ApplyConfiguration(new БрендыТовараConfiguration());
 
             modelBuilder.Entity<ThisIsMemoryOptimised>().ToTable(t => t.IsMemoryOptimized());
 

@@ -139,7 +139,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Interfaces
         DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
         DbSet<WVN_VArticle> WVN_VArticles { get; set; } // v_Articles
-        DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         int SaveChanges();
         int SaveChanges(bool acceptAllChangesOnSuccess);

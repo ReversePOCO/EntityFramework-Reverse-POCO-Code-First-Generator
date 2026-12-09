@@ -141,7 +141,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         public DbSet<ViewWithSpace> ViewWithSpaces { get; set; } = null!; // view with space
         public DbSet<WVN_Article> WVN_Articles { get; set; } = null!; // Articles
         public DbSet<WVN_VArticle> WVN_VArticles { get; set; } = null!; // v_Articles
-        public DbSet<Брендытовара> Брендытовара { get; set; } = null!; // Бренды товара
+        public DbSet<БрендыТовара> БрендыТовара { get; set; } = null!; // Бренды товара
 
         public FakeEfCoreDbContext()
         {
@@ -267,7 +267,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             ViewWithSpaces = new FakeDbSet<ViewWithSpace>();
             WVN_Articles = new FakeDbSet<WVN_Article>("PkArticle");
             WVN_VArticles = new FakeDbSet<WVN_VArticle>();
-            Брендытовара = new FakeDbSet<Брендытовара>("Кодбренда");
+            БрендыТовара = new FakeDbSet<БрендыТовара>("КодБренда");
 
         }
 

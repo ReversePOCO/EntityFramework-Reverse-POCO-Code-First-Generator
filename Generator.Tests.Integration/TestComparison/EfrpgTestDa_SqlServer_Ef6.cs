@@ -148,7 +148,7 @@ namespace Efrpg.V3TestE1Da
         DbSet<ViewWithMultiplePeriod> ViewWithMultiplePeriods { get; set; } // view.with.multiple.periods
         DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
-        DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         int SaveChanges();
         Task<int> SaveChangesAsync();
@@ -500,7 +500,7 @@ namespace Efrpg.V3TestE1Da
         public DbSet<ViewWithMultiplePeriod> ViewWithMultiplePeriods { get; set; } // view.with.multiple.periods
         public DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         public DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
-        public DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        public DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         static EfrpgTestDbContextDa()
         {
@@ -685,7 +685,7 @@ namespace Efrpg.V3TestE1Da
             modelBuilder.Configurations.Add(new ViewWithMultiplePeriodConfiguration());
             modelBuilder.Configurations.Add(new ViewWithSpaceConfiguration());
             modelBuilder.Configurations.Add(new WVN_ArticleConfiguration());
-            modelBuilder.Configurations.Add(new БрендытовараConfiguration());
+            modelBuilder.Configurations.Add(new БрендыТовараConfiguration());
 
             // Indexes
             modelBuilder.Entity<Burak2>()
@@ -985,7 +985,7 @@ namespace Efrpg.V3TestE1Da
             modelBuilder.Configurations.Add(new ViewWithMultiplePeriodConfiguration(schema));
             modelBuilder.Configurations.Add(new ViewWithSpaceConfiguration(schema));
             modelBuilder.Configurations.Add(new WVN_ArticleConfiguration(schema));
-            modelBuilder.Configurations.Add(new БрендытовараConfiguration(schema));
+            modelBuilder.Configurations.Add(new БрендыТовараConfiguration(schema));
 
             return modelBuilder;
         }
@@ -2801,7 +2801,7 @@ namespace Efrpg.V3TestE1Da
         public DbSet<ViewWithMultiplePeriod> ViewWithMultiplePeriods { get; set; } // view.with.multiple.periods
         public DbSet<ViewWithSpace> ViewWithSpaces { get; set; } // view with space
         public DbSet<WVN_Article> WVN_Articles { get; set; } // Articles
-        public DbSet<Брендытовара> Брендытовара { get; set; } // Бренды товара
+        public DbSet<БрендыТовара> БрендыТовара { get; set; } // Бренды товара
 
         public FakeEfrpgTestDbContextDa()
         {
@@ -2925,7 +2925,7 @@ namespace Efrpg.V3TestE1Da
             ViewWithMultiplePeriods = new FakeDbSet<ViewWithMultiplePeriod>("FkId", "Description");
             ViewWithSpaces = new FakeDbSet<ViewWithSpace>("CodeObjectNo", "Type", "EName", "IsObject");
             WVN_Articles = new FakeDbSet<WVN_Article>("PkArticle");
-            Брендытовара = new FakeDbSet<Брендытовара>("Кодбренда");
+            БрендыТовара = new FakeDbSet<БрендыТовара>("КодБренда");
 
         }
 
@@ -7306,26 +7306,26 @@ namespace Efrpg.V3TestE1Da
 
     // Бренды товара
     [Table("Бренды товара", Schema = "dbo")]
-    public class Брендытовара
+    public class БрендыТовара
     {
         [Key, Column(Order = 1)]
         [Required]
-        [Display(Name = "")]
-        public int Кодбренда { get; set; } // Код бренда (Primary key)
+        [Display(Name = "Код бренда")]
+        public int КодБренда { get; set; } // Код бренда (Primary key)
 
         [MaxLength(50)]
         [StringLength(50)]
         [Required(AllowEmptyStrings = true)]
-        [Display(Name = "")]
-        public string Наименованиебренда { get; set; } // Наименование бренда (length: 50)
+        [Display(Name = "Наименование бренда")]
+        public string НаименованиеБренда { get; set; } // Наименование бренда (length: 50)
 
         [MaxLength(2147483647)]
-        [Display(Name = "")]
-        public byte[] Логотипбренда { get; set; } // Логотип_бренда (length: 2147483647)
+        [Display(Name = "Логотип бренда")]
+        public byte[] ЛоготипБренда { get; set; } // Логотип_бренда (length: 2147483647)
 
         [MaxLength(2147483647)]
-        [Display(Name = "")]
-        public byte[] Логотипбрендавертикальный { get; set; } // Логотип_бренда_вертикальный (length: 2147483647)
+        [Display(Name = "Логотип бренда вертикальный")]
+        public byte[] ЛоготипБрендаВертикальный { get; set; } // Логотип_бренда_вертикальный (length: 2147483647)
     }
 
 
@@ -9607,21 +9607,21 @@ namespace Efrpg.V3TestE1Da
     }
 
     // Бренды товара
-    public class БрендытовараConfiguration : EntityTypeConfiguration<Брендытовара>
+    public class БрендыТовараConfiguration : EntityTypeConfiguration<БрендыТовара>
     {
-        public БрендытовараConfiguration()
+        public БрендыТовараConfiguration()
             : this("dbo")
         {
         }
 
-        public БрендытовараConfiguration(string schema)
+        public БрендыТовараConfiguration(string schema)
         {
-            HasKey(x => x.Кодбренда);
+            HasKey(x => x.КодБренда);
 
-            Property(x => x.Кодбренда).HasColumnName(@"Код бренда").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.Identity);
-            Property(x => x.Наименованиебренда).HasColumnName(@"Наименование бренда").IsRequired().IsUnicode(false).HasMaxLength(50);
-            Property(x => x.Логотипбренда).HasColumnName(@"Логотип_бренда").IsOptional().HasMaxLength(2147483647);
-            Property(x => x.Логотипбрендавертикальный).HasColumnName(@"Логотип_бренда_вертикальный").IsOptional().HasMaxLength(2147483647);
+            Property(x => x.КодБренда).HasColumnName(@"Код бренда").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.Identity);
+            Property(x => x.НаименованиеБренда).HasColumnName(@"Наименование бренда").IsRequired().IsUnicode(false).HasMaxLength(50);
+            Property(x => x.ЛоготипБренда).HasColumnName(@"Логотип_бренда").IsOptional().HasMaxLength(2147483647);
+            Property(x => x.ЛоготипБрендаВертикальный).HasColumnName(@"Логотип_бренда_вертикальный").IsOptional().HasMaxLength(2147483647);
         }
     }
 

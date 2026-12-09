@@ -2273,7 +2273,7 @@ namespace Efrpg.MySql
 
         [MaxLength(50)]
         [StringLength(50)]
-        [Display(Name = "N c d c lumn")]
+        [Display(Name = "Ünïcödé cölumn")]
         [Unicode(false)]
         public string ÜnïcödéCölumn { get; set; } // Ünïcödé Cölumn (length: 50)
 

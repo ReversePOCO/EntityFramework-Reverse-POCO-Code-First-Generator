@@ -502,7 +502,7 @@ namespace Efrpg
                 // so we can match against NameHumanCase (which has underscores removed and is PascalCase)
                 var normalizedPrefix = Regex.Replace(
                     mapping.ColumnPrefix.TrimEnd('_', ' ', '-'),
-                    @"[^a-zA-Z0-9]", string.Empty);
+                    @"[^\p{L}\p{Nd}]", string.Empty);
 
                 foreach (var col in matchedColumns)
                 {

@@ -114,5 +114,34 @@ namespace Generator.Tests.Unit
             // Assert
             Assert.AreEqual(expected, displayName);
         }
+
+        [TestCase("Бренды товара", "БрендыТовара")]
+        [TestCase("Код бренда", "КодБренда")]
+        [TestCase("Наименование бренда", "НаименованиеБренда")]
+        [TestCase("Логотип_бренда_вертикальный", "ЛоготипБрендаВертикальный")]
+        [TestCase("ДатаСоздания", "ДатаСоздания")]
+        [TestCase("LieferAdresseÄnderung", "LieferAdresseÄnderung")]
+        [TestCase("naïve école", "NaïveÉcole")]
+        [TestCase("Größe", "Größe")]
+        [TestCase("東京 支店", "東京支店")]
+        public void ToTitleCase_NonAsciiLetters_CapitalisesEachWord(string test, string expected)
+        {
+            var clean = NamingHelper.CleanUp(test);
+
+            var nameHumanCase = Inflector.ToTitleCase(clean).Replace(" ", "");
+
+            Assert.That(nameHumanCase, Is.EqualTo(expected));
+        }
+
+        [TestCase("Наименование бренда", "Наименование бренда")]
+        [TestCase("Логотип_бренда", "Логотип бренда")]
+        [TestCase("ДатаСоздания", "Дата создания")]
+        [TestCase("Café noir", "Café noir")]
+        public void ToDisplayName_NonAsciiLetters_KeepsTheLetters(string test, string expected)
+        {
+            var displayName = Column.ToDisplayName(test);
+
+            Assert.That(displayName, Is.EqualTo(expected));
+        }
     }
 }

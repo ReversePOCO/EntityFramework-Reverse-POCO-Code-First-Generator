@@ -103,7 +103,7 @@ namespace Efrpg
             if (string.IsNullOrEmpty(word))
                 return string.Empty;
 
-            var s = Regex.Replace(ToHumanCase(AddUnderscores(word)), @"\b([a-z])",
+            var s = Regex.Replace(ToHumanCase(AddUnderscores(word)), @"\b(\p{Ll})",
                 match => match.Captures[0].Value.ToUpperInvariant());
             var digit = false;
             var sb = new StringBuilder(word.Length + 1);
@@ -152,8 +152,8 @@ namespace Efrpg
 
             return Regex.Replace(
                 Regex.Replace(
-                    Regex.Replace(pascalCasedWord, @"([A-Z]+)([A-Z][a-z])", "$1_$2"),
-                    @"([a-z\d])([A-Z])", "$1_$2"),
+                    Regex.Replace(pascalCasedWord, @"(\p{Lu}+)(\p{Lu}\p{Ll})", "$1_$2"),
+                    @"([\p{Ll}\d])(\p{Lu})", "$1_$2"),
                 @"[-\s]", "_")
                 .ToLowerInvariant();
         }
