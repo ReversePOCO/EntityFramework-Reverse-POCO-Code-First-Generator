@@ -44,7 +44,7 @@ namespace Tester.Integration.EFCore11
             DeleteTestCustomer();
         }
 
-        private const string TestCustomerId = "TS10.";
+        private const string TestCustomerId = "TS11.";
 
         private void DeleteTestCustomer()
         {
