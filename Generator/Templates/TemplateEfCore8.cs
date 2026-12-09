@@ -348,6 +348,18 @@ using {{this}};{{#newline}}
 {{/each}}
 {{/if}}
 
+{{#if hasTemporalTables}}
+{{#newline}}
+{{#each TemporalTables}}
+        modelBuilder.Entity<{{TableName}}>().ToTable(tb => tb.IsTemporal(ttb =>{{#newline}}
+        {{{#newline}}
+            ttb.UseHistoryTable(""{{HistoryTableName}}"", ""{{HistorySchemaName}}"");{{#newline}}
+            ttb.HasPeriodStart(""{{PeriodStartProperty}}"").HasColumnName(""{{PeriodStartColumn}}"");{{#newline}}
+            ttb.HasPeriodEnd(""{{PeriodEndProperty}}"").HasColumnName(""{{PeriodEndColumn}}"");{{#newline}}
+        }));{{#newline}}
+{{/each}}
+{{/if}}
+
 {{#if hasTriggers}}
 {{#newline}}
 {{#each Triggers}}

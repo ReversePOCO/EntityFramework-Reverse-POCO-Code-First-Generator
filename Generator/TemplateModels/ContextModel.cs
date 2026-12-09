@@ -53,5 +53,7 @@ namespace Efrpg.TemplateModels
         public List<Trigger> Triggers { get; set; }
         public bool hasMemoryOptimisedTables { get; set; }
         public List<string> MemoryOptimisedTables { get; set; }
+        public bool hasTemporalTables { get; set; }
+        public List<TemporalTable> TemporalTables { get; set; }
     }
 }

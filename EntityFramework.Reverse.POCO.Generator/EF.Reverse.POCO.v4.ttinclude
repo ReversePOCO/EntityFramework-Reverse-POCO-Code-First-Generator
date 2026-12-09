@@ -97,6 +97,7 @@
         public static bool UsePrivateSetterForComputedColumns = true; // If the columns is computed, use a private setter.
         public static bool IncludeGeneratorVersionInCode = false; // If true, will include the version number of the generator in the generated code (Settings.ShowLicenseInfo must also be true).
         public static bool TrimCharFields = false; // EF Core option only. If true, will TrimEnd() 'char' fields when read from the database.
+        public static bool IncludeTemporalHistoryTables = false; // EF Core 8+ SQL Server only. Temporal tables are mapped with IsTemporal(). If false, their history tables are not generated as entities, as EF Core manages them.
         public static bool IncludeFieldNameConstants = false; // Will include public const string {{NameHumanCase}}Field = "{{NameHumanCase}}"; in the generated POCO class. It allows you to use a constant instead of magic strings.
         public static bool UsePropertiesForStoredProcResultSets = false; // Stored procedure result set return models are rendered as fields (false) or properties (true).
         public static bool MergeMultipleStoredProcModelsIfAllSame = true; // Some stored procedures are reported as having multiple result sets when in fact there is only one. Set this to true to merge identical result sets.
@@ -996,6 +997,7 @@
         public static bool IsEfCore9Plus() => EfCoreVersion() >= 9;
         public static bool IsEfCore10Plus() => EfCoreVersion() >= 10;
         public static bool IsEfCore11Plus() => EfCoreVersion() >= 11;
+        public static bool SupportsTemporalTables() => IsEfCore8Plus() && DatabaseType == DatabaseType.SqlServer; // IsTemporal() is in the SQL Server provider only
         public static int EfCoreVersion()
         {
             switch (TemplateType)
@@ -3601,19 +3603,46 @@
                 SqlParameterValue = Settings.SqlParameterValue(),
                 Triggers = _tables.Where(x => !string.IsNullOrEmpty(x.Table.TriggerName) || x.Table.Columns.Any(c => c.IsComputed))
                                                                 .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = x.Table.TriggerName ?? "HasComputedColumn" }).ToList(),
-                MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList()
+                MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList(),
+                TemporalTables = Settings.SupportsTemporalTables()
+                    ? _tables.Where(x => x.Table.Temporal != null).Select(x => CreateTemporalTable(x.Table)).ToList()
+                    : new List<TemporalTable>()
             };
 
             data.hasIndexes = data.indexes.Any();
             data.hasTriggers = data.Triggers.Any();
             data.hasSequences = data.Sequences.Any();
             data.hasMemoryOptimisedTables = data.MemoryOptimisedTables.Any();
+            data.hasTemporalTables = data.TemporalTables.Any();
 
             var co = new CodeOutput(string.Empty, filename, "Database context", Settings.ContextFolder, _globalUsings);
             co.AddUsings(_template.DatabaseContextUsings(data));
             AddCodeWithNullableContext(co, _template.DatabaseContext(), data);
 
             return co;
+        }
+
+        // The period columns are usually also mapped as ordinary properties, so the property name is used. If a column is
+        // hidden or missing, EF Core creates a shadow property of that name instead, which HasColumnName still maps.
+        private static TemporalTable CreateTemporalTable(Table table)
+        {
+            var temporal = table.Temporal;
+            return new TemporalTable
+            {
+                TableName         = table.NameHumanCaseWithSuffix(),
+                HistoryTableName  = temporal.HistoryTableName,
+                HistorySchemaName = temporal.HistorySchemaName,
+                PeriodStartProperty = PeriodPropertyName(table, temporal.PeriodStartColumn),
+                PeriodStartColumn   = temporal.PeriodStartColumn,
+                PeriodEndProperty   = PeriodPropertyName(table, temporal.PeriodEndColumn),
+                PeriodEndColumn     = temporal.PeriodEndColumn,
+            };
+        }
+
+        private static string PeriodPropertyName(Table table, string columnName)
+        {
+            var column = table.Columns.FirstOrDefault(c => c.DbName == columnName && !c.Hidden);
+            return column != null ? column.NameHumanCase : columnName;
         }
 
         // The namespaces PostgreSQL's own column types live in. In one generated file the context's usings happened to
@@ -4762,6 +4791,9 @@
                     AddTriggersToFilters(_result.Triggers);
                 }
 
+                if (Settings.SupportsTemporalTables())
+                    AddTemporalTablesToFilters(_result.TemporalTables);
+
                 SetupEntityAndConfig(); // Must be done last
             }
             catch (Exception x)
@@ -4805,6 +4837,7 @@
                 .ToList();
 
             var deleteFilteredOutFiles = Settings.GenerateSeparateFiles;
+            var temporalHistoryTables = TemporalHistoryTablesToExclude();
             var enumNames = (Settings.Enumerations ?? new List<EnumerationSettings>())
                 .Select(x => x.Name)
                 .Where(x => !string.IsNullOrEmpty(x))
@@ -4831,7 +4864,7 @@
 
                     // Check if table is excluded
                     var table = new Table(filter, schema, tn.TableName, tn.IsView);
-                    if (filter.IsExcluded(table))
+                    if (filter.IsExcluded(table) || temporalHistoryTables.Contains(tn.SchemaName + "." + tn.TableName))
                     {
                         exclude = true;
                         if (!deleteFilteredOutFiles)
@@ -5132,6 +5165,38 @@
                     t.TriggerName = trigger.TriggerName;
                 }
             }
+        }
+
+        private void AddTemporalTablesToFilters(List<RawTemporalTable> temporalTables)
+        {
+            if (temporalTables == null || !temporalTables.Any())
+                return;
+
+            foreach (var filterKeyValuePair in FilterList.GetFilters())
+            {
+                var filter = filterKeyValuePair.Value;
+
+                foreach (var temporal in temporalTables)
+                {
+                    var t = filter.Tables.GetTable(temporal.TableName, temporal.SchemaName);
+                    if (t != null)
+                        t.Temporal = temporal;
+                }
+            }
+        }
+
+        // History tables are owned by EF Core through IsTemporal(), so generating them as entities as well would map
+        // the same table twice. Only excluded when the temporal mapping is actually going to be generated.
+        private HashSet<string> TemporalHistoryTablesToExclude()
+        {
+            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Settings.IncludeTemporalHistoryTables || !Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
+                return result;
+
+            foreach (var temporal in _result.TemporalTables)
+                result.Add(temporal.HistorySchemaName + "." + temporal.HistoryTableName);
+
+            return result;
         }
 
         private void AddMemoryOptimisedTablesToFilters(List<RawMemoryOptimisedTable> memoryOptimisedTables)
@@ -13313,6 +13378,7 @@ and limitations under the License.
         public List<RawTrigger>              Triggers              { get; set; } = new List<RawTrigger>();
         public List<RawMemoryOptimisedTable> MemoryOptimisedTables { get; set; } = new List<RawMemoryOptimisedTable>();
         public List<RawExtendedProperty>     ExtendedProperties    { get; set; } = new List<RawExtendedProperty>();
+        public List<RawTemporalTable>        TemporalTables        { get; set; } = new List<RawTemporalTable>();
 
         public bool HasErrors => Errors.Any();
     }
@@ -13360,6 +13426,7 @@ and limitations under the License.
             result.Sequences             = Rows(root, "Sequences",            ReadSequence);
             result.Triggers              = Rows(root, "Triggers",             ReadTrigger);
             result.MemoryOptimisedTables = Rows(root, "MemoryOptimisedTables",ReadMemoryOptimisedTable);
+            result.TemporalTables        = Rows(root, "TemporalTables",       ReadTemporalTable); // Absent from older tools, which reads as no temporal tables
             result.StoredProcedures      = Rows(root, "StoredProcedures",     ReadStoredProcedure);
             result.Errors                = Rows(root, "Errors",               ReadError);
 
@@ -13469,6 +13536,15 @@ and limitations under the License.
         private static RawMemoryOptimisedTable ReadMemoryOptimisedTable(XElement e)
         {
             return new RawMemoryOptimisedTable(Str(e, "schemaName"), Str(e, "tableName"));
+        }
+
+        private static RawTemporalTable ReadTemporalTable(XElement e)
+        {
+            return new RawTemporalTable(
+                Str(e, "schemaName"), Str(e, "tableName"),
+                Str(e, "historySchemaName"), Str(e, "historyTableName"),
+                Str(e, "periodStartColumn"), Str(e, "periodEndColumn")
+            );
         }
 
         private static RawStoredProcedure ReadStoredProcedure(XElement e)
@@ -14189,6 +14265,26 @@ and limitations under the License.
             ColumnName = columnName;
             Default = @default;
             DefaultIsExpression = defaultIsExpression;
+        }
+    }
+    // A SQL Server system-versioned temporal table, with its history table and SYSTEM_TIME period columns.
+    public class RawTemporalTable
+    {
+        public readonly string SchemaName;
+        public readonly string TableName;
+        public readonly string HistorySchemaName;
+        public readonly string HistoryTableName;
+        public readonly string PeriodStartColumn;
+        public readonly string PeriodEndColumn;
+
+        public RawTemporalTable(string schemaName, string tableName, string historySchemaName, string historyTableName, string periodStartColumn, string periodEndColumn)
+        {
+            SchemaName        = schemaName;
+            TableName         = tableName;
+            HistorySchemaName = historySchemaName;
+            HistoryTableName  = historyTableName;
+            PeriodStartColumn = periodStartColumn;
+            PeriodEndColumn   = periodEndColumn;
         }
     }
     public class RawTrigger
@@ -15313,6 +15409,7 @@ and limitations under the License.
         public bool HasPrimaryKey;
         public bool RemoveTable;
         public bool IsMemoryOptimised;
+        public RawTemporalTable Temporal; // Set when this is a SQL Server system-versioned temporal table
         public string AdditionalComment;
         public string PluralNameOverride;
         public string DbSetModifier = "public";
@@ -15740,6 +15837,8 @@ and limitations under the License.
         public List<Trigger> Triggers { get; set; }
         public bool hasMemoryOptimisedTables { get; set; }
         public List<string> MemoryOptimisedTables { get; set; }
+        public bool hasTemporalTables { get; set; }
+        public List<TemporalTable> TemporalTables { get; set; }
     }
     public class FactoryModel
     {
@@ -15923,6 +16022,16 @@ and limitations under the License.
         public bool SingleModel { get; set; }
         public List<string> SingleModelReturnColumns { get; set; }
         public List<MultipleModelReturnColumns> MultipleModelReturnColumns { get; set; }
+    }
+    public class TemporalTable
+    {
+        public string TableName { get; set; }
+        public string HistoryTableName { get; set; }
+        public string HistorySchemaName { get; set; }
+        public string PeriodStartProperty { get; set; }
+        public string PeriodStartColumn { get; set; }
+        public string PeriodEndProperty { get; set; }
+        public string PeriodEndColumn { get; set; }
     }
     public class Trigger
     {
@@ -17683,6 +17792,18 @@ using {{this}};{{#newline}}
 {{#newline}}
 {{#each MemoryOptimisedTables}}
         modelBuilder.Entity<{{this}}>().ToTable(t => t.IsMemoryOptimized());{{#newline}}
+{{/each}}
+{{/if}}
+
+{{#if hasTemporalTables}}
+{{#newline}}
+{{#each TemporalTables}}
+        modelBuilder.Entity<{{TableName}}>().ToTable(tb => tb.IsTemporal(ttb =>{{#newline}}
+        {{{#newline}}
+            ttb.UseHistoryTable(""{{HistoryTableName}}"", ""{{HistorySchemaName}}"");{{#newline}}
+            ttb.HasPeriodStart(""{{PeriodStartProperty}}"").HasColumnName(""{{PeriodStartColumn}}"");{{#newline}}
+            ttb.HasPeriodEnd(""{{PeriodEndProperty}}"").HasColumnName(""{{PeriodEndColumn}}"");{{#newline}}
+        }));{{#newline}}
 {{/each}}
 {{/if}}
 
