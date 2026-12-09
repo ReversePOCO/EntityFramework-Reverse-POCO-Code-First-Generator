@@ -16,7 +16,7 @@
     FilterSettings.IncludeStoredProcedures      = false;
     FilterSettings.IncludeTableValuedFunctions  = false;
     FilterSettings.IncludeScalarValuedFunctions = false;
-    FilterSettings.TableFilters.Add(new RegexIncludeFilter("^(Country|NotificationType|Testing_EfCore10)$"));
+    FilterSettings.TableFilters.Add(new RegexIncludeFilter("^(Country|NotificationType|Testing_EfCore11)$"));
 
     Settings.ElementsToGenerate = Elements.Poco | Elements.Context | Elements.Interface | Elements.PocoConfiguration | Elements.Enum;
 
@@ -71,7 +71,7 @@
         jsonColumnMappings.Add(new JsonColumnMapping
         {
             Schema = Settings.DefaultSchema,
-            Table = "Testing_EfCore10",
+            Table = "Testing_EfCore11",
             Column = "ShippingAddress",
             PropertyType = "AzureShippingAddress",
             AdditionalNamespace = null,

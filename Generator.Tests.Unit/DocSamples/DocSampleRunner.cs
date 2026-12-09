@@ -287,7 +287,7 @@ namespace Generator.Tests.Unit.DocSamples
             ResetCallbacksToShippedBehaviour();
 
             Settings.DatabaseType                 = DatabaseType.SqlServer;
-            Settings.TemplateType                 = TemplateType.EfCore10;
+            Settings.TemplateType                 = TemplateType.EfCore11;
             Settings.ConnectionString             = "Data Source=(local);Initial Catalog=DocSamples;Integrated Security=True";
             Settings.ConnectionStringActions      = "";
             Settings.ConnectionStringName         = "MyDbContext";

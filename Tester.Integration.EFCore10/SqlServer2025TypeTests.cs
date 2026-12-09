@@ -8,7 +8,7 @@ namespace Tester.Integration.EFCore10
     /// <summary>
     /// Tests for SQL Server 2025 new data types (json and vector).
     /// These types are only available in Azure SQL Database or SQL Server 2025+.
-    /// Uses the TestingEfCore10 table from Azure.cs which has both json and vector columns.
+    /// Uses the TestingEfCore11 table from Azure.cs which has both json and vector columns.
     /// </summary>
     [TestFixture]
     [Category(Constants.Integration)]
@@ -21,17 +21,17 @@ namespace Tester.Integration.EFCore10
         /// It should map to AzureShippingAddress record class.
         /// </summary>
         /// <remarks>
-        /// The TestingEfCore10 table has a ShippingAddress column of type json that maps to AzureShippingAddress.
+        /// The TestingEfCore11 table has a ShippingAddress column of type json that maps to AzureShippingAddress.
         /// Fluent API: .HasColumnType("json")
         /// </remarks>
         [Test]
         public void JsonType_ShouldMapToAzureShippingAddress()
         {
-            // Arrange - TestingEfCore10.ShippingAddress is a json column mapped to AzureShippingAddress
+            // Arrange - TestingEfCore11.ShippingAddress is a json column mapped to AzureShippingAddress
 
             // Act - Create an instance with an AzureShippingAddress value
             var shippingAddress = new AzureShippingAddress("John", "Doe", "123 Main St", "", "SW1A 1AA");
-            var entity = new TestingEfCore10
+            var entity = new TestingEfCore11
             {
                 ShippingAddress = shippingAddress
             };
@@ -47,7 +47,7 @@ namespace Tester.Integration.EFCore10
         /// It should map to SqlVector&lt;float&gt; for optimal performance.
         /// </summary>
         /// <remarks>
-        /// The TestingEfCore10 table has an Embedding column of type vector(1234) mapped to SqlVector&lt;float&gt;?.
+        /// The TestingEfCore11 table has an Embedding column of type vector(1234) mapped to SqlVector&lt;float&gt;?.
         /// Fluent API: .HasColumnType("vector(1234)")
         /// 
         /// SqlVector&lt;float&gt; advantages over float[]:
@@ -59,14 +59,14 @@ namespace Tester.Integration.EFCore10
         [Test]
         public void VectorType_ShouldMapToSqlVector()
         {
-            // Arrange - TestingEfCore10.Embedding is a vector(4944) column mapped to SqlVector<float>?
+            // Arrange - TestingEfCore11.Embedding is a vector(4944) column mapped to SqlVector<float>?
 
             // Act - Create an instance with vector data
             var embeddingData = new float[1234];
             for (int i = 0; i < embeddingData.Length; i++)
                 embeddingData[i] = i * 0.001f;
 
-            var entity = new TestingEfCore10
+            var entity = new TestingEfCore11
             {
                 ShippingAddress = new AzureShippingAddress("", "", "", "", ""),
                 Embedding = new SqlVector<float>(embeddingData)
@@ -83,10 +83,10 @@ namespace Tester.Integration.EFCore10
         [Test]
         public void VectorType_ShouldSupportNullable()
         {
-            // Arrange - TestingEfCore10.Embedding is nullable (SqlVector<float>?)
+            // Arrange - TestingEfCore11.Embedding is nullable (SqlVector<float>?)
 
             // Act - Create an instance with null embedding
-            var entity = new TestingEfCore10
+            var entity = new TestingEfCore11
             {
                 ShippingAddress = new AzureShippingAddress("", "", "", "", ""),
                 Embedding = null
@@ -106,12 +106,12 @@ namespace Tester.Integration.EFCore10
             // builder.Property(x => x.Embedding).HasColumnName(@"Embedding").HasColumnType("vector(1234)").IsRequired(false);
             // builder.Property(x => x.ShippingAddress).HasColumnName(@"ShippingAddress").HasColumnType("json").IsRequired();
 
-            // Verify by checking the TestingEfCore10Configuration class exists and configures the entity correctly
-            var config = new TestingEfCore10Configuration();
+            // Verify by checking the TestingEfCore11Configuration class exists and configures the entity correctly
+            var config = new TestingEfCore11Configuration();
             Assert.That(config, Is.Not.Null);
             
             // If we get here without exceptions, the configuration is valid
-            Assert.Pass("TestingEfCore10Configuration correctly configures json and vector column types");
+            Assert.Pass("TestingEfCore11Configuration correctly configures json and vector column types");
         }
     }
 }

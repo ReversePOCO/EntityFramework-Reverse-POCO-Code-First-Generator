@@ -46,8 +46,8 @@
       "type": "TemplateType",
       "kind": "enum",
       "section": "Settings",
-      "help": "Ef6, EfCore8-10",
-      "defaultValue": "TemplateType.EfCore10",
+      "help": "Ef6, EfCore8-11",
+      "defaultValue": "TemplateType.EfCore11",
       "inDatabaseTt": true,
       "commentedOut": false,
       "multiLine": false,
@@ -69,6 +69,10 @@
         {
           "name": "EfCore10",
           "value": 3
+        },
+        {
+          "name": "EfCore11",
+          "value": 4
         }
       ]
     },

@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Azure10;
 
-public partial class TestingEfCore10Configuration
+public partial class TestingEfCore11Configuration
 {
-    partial void InitializePartial(EntityTypeBuilder<TestingEfCore10> builder)
+    partial void InitializePartial(EntityTypeBuilder<TestingEfCore11> builder)
     {
         builder.Property(x => x.ShippingAddress).HasColumnName("ShippingAddress").HasColumnType("json").IsRequired();
     }

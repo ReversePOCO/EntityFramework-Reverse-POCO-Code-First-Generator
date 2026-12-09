@@ -15,7 +15,7 @@ namespace Efrpg
         // Main settings **********************************************************************************************************************
         // The following entries are the only required settings.
         public static DatabaseType DatabaseType = DatabaseType.SqlServer; // SqlServer, SQLite, PostgreSQL, MySql, Oracle
-        public static TemplateType TemplateType = TemplateType.EfCore10; // Ef6, EfCore8-10
+        public static TemplateType TemplateType = TemplateType.EfCore11; // Ef6, EfCore8-11
         public static bool UseMappingTables = false; // Can only be set to true for EF6. If true, mapping will be used and no mapping tables will be generated. If false, all tables will be generated.
         public static string ConnectionString = ""; // This is used by the generator to reverse engineer your database
         public static string ConnectionStringActions = ""; // EFCore only. Additional method chain to append to the database provider setup in OnConfiguring. e.g. ".EnableRetryOnFailure(maxRetryCount: 10, maxRetryDelay: TimeSpan.FromSeconds(30), errorNumbersToAdd: null)"
@@ -968,6 +968,7 @@ namespace Efrpg
         public static bool IsEfCore8Plus() => EfCoreVersion() >= 8;
         public static bool IsEfCore9Plus() => EfCoreVersion() >= 9;
         public static bool IsEfCore10Plus() => EfCoreVersion() >= 10;
+        public static bool IsEfCore11Plus() => EfCoreVersion() >= 11;
         public static int EfCoreVersion()
         {
             switch (TemplateType)
@@ -980,6 +981,9 @@ namespace Efrpg
 
                 case TemplateType.EfCore10:
                     return 10;
+
+                case TemplateType.EfCore11:
+                    return 11;
 
                 case TemplateType.Ef6:
                 default:

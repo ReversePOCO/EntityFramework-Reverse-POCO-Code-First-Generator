@@ -1,0 +1,67 @@
+<#@ include file="..\EntityFramework.Reverse.POCO.Generator\EF.Reverse.POCO.v4.ttinclude" #>
+<#
+    // Please make changes to the settings below.
+    // All you have to do is save this file, and the output file(s) are generated. Compiling does not regenerate the file(s).
+    // A course for the v2 generator is available on Pluralsight at https://www.pluralsight.com/courses/code-first-entity-framework-legacy-databases
+
+    // Settings ***************************************************************************************************************************
+    // Only the most popular settings are listed below.
+    // Either override Settings.* here, or edit the Settings, FilterSettings and DbContextFilter classes located at the top of EF.Reverse.POCO.v4.ttinclude
+    
+    // For help on the various Types below, please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Common-Settings.*Types-explained
+    // The following entries are the only required settings.
+    Settings.DatabaseType          = DatabaseType.SqlServer;
+    Settings.TemplateType          = TemplateType.EfCore11;
+    Settings.ConnectionString      = "Data Source=(local);Initial Catalog=EfrpgTest_Synonyms;Integrated Security=True;Encrypt=false;TrustServerCertificate=true";
+    Settings.ConnectionStringName  = "TestSynonymsDatabase"; // ConnectionString key as specified in your app.config/web.config/appsettings.json
+    Settings.DbContextName         = "TestDbContext"; // Class name for the DbContext to be generated.
+    Settings.OnConfiguration       = OnConfiguration.ConnectionString; // EFCore only. Determines the code generated within DbContext.OnConfiguration(). Please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/OnConfiguration    Settings.GenerateSeparateFiles   = false;
+    Settings.GenerateSeparateFiles = false;
+    Settings.Namespace             = "TestSynonymsDatabase10"; // Override the default namespace here
+    Settings.PrependSchemaName     = false;
+
+    FilterSettings.Reset();
+    FilterSettings.AddDefaults();
+    FilterSettings.IncludeSynonyms              = true;
+    FilterSettings.IncludeTableValuedFunctions  = true;
+    FilterSettings.IncludeScalarValuedFunctions = true;
+    FilterSettings.CheckSettings();
+
+    Inflector.IgnoreWordsThatEndWith = new List<string> { "Status", "To", "Data" };
+    Inflector.PluralisationService = new EnglishPluralizationService();
+    var outer = (GeneratedTextTransformation) this;
+    var fileManagement = new FileManagementService(outer);
+
+    EfrpgResult toolResult = null;
+    var efrpgToolOk = true;
+    try
+    {
+        // Connection strings are passed to the tool over stdin, never on the command line, so they stay out of
+        // process listings and command-line audit logs. See SecretsXml and EfrpgToolRunner.
+        toolResult = EfrpgToolRunner.ReadDatabase(
+            FilterSettings.IncludeStoredProcedures || FilterSettings.IncludeTableValuedFunctions || FilterSettings.IncludeScalarValuedFunctions,
+            FilterSettings.IncludeSynonyms);
+    }
+    catch (Exception efrpgEx)
+    {
+        fileManagement.Error("// -----------------------------------------------------------------------------------------");
+        if (efrpgEx is System.ComponentModel.Win32Exception)
+            fileManagement.Error("// efrpg tool not found. Install it with: dotnet tool install -g Efrpg");
+        else
+            fileManagement.Error("// efrpg tool reported an error:");
+        fileManagement.Error("// " + efrpgEx.Message.Replace("\r\n", " ").Replace("\n", " "));
+        fileManagement.Error("// -----------------------------------------------------------------------------------------");
+        efrpgToolOk = false;
+    }
+
+    if (efrpgToolOk)
+    {
+        var generator = GeneratorFactory.Create(toolResult, fileManagement);
+        if (generator != null && generator.InitialisationOk)
+        {
+            generator.ReadDatabase();
+            generator.GenerateCode();
+        }
+        fileManagement.Process(true);
+    }#>
+

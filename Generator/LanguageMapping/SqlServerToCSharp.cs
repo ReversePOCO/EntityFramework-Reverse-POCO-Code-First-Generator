@@ -14,6 +14,8 @@ namespace Efrpg.LanguageMapping
 
             // SQL Server 2025 / Azure SQL vector type:
             // - EF Core 10+: SqlVector<float> (native support, requires Microsoft.Data.SqlTypes namespace)
+            //   EF Core 11 no longer loads SqlVector properties when materialising entities; project them explicitly
+            //   in the query when the value is needed.
             // - EF6/EFCore8/EFCore9: byte[] (fallback - no native support, stored as varbinary internally)
             var vectorType = Settings.IsEfCore10Plus() ? "SqlVector<float>" : "byte[]";
 

@@ -26,7 +26,7 @@ namespace Azure10
     {
         DbSet<Country> Countries { get; set; } // Country
         DbSet<NotificationType> NotificationTypes { get; set; } // NotificationType
-        DbSet<TestingEfCore10> TestingEfCore10 { get; set; } // Testing_EfCore10
+        DbSet<TestingEfCore11> TestingEfCore11 { get; set; } // Testing_EfCore11
 
         int SaveChanges();
         int SaveChanges(bool acceptAllChangesOnSuccess);
@@ -97,7 +97,7 @@ namespace Azure10
 
         public DbSet<Country> Countries { get; set; } // Country
         public DbSet<NotificationType> NotificationTypes { get; set; } // NotificationType
-        public DbSet<TestingEfCore10> TestingEfCore10 { get; set; } // Testing_EfCore10
+        public DbSet<TestingEfCore11> TestingEfCore11 { get; set; } // Testing_EfCore11
 
         public bool IsSqlParameterNull(SqlParameter param)
         {
@@ -114,7 +114,7 @@ namespace Azure10
 
             modelBuilder.ApplyConfiguration(new CountryConfiguration());
             modelBuilder.ApplyConfiguration(new NotificationTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new TestingEfCore10Configuration());
+            modelBuilder.ApplyConfiguration(new TestingEfCore11Configuration());
         }
 
     }
@@ -184,8 +184,8 @@ namespace Azure10
         public bool Active { get; set; } // Active
     }
 
-    // Testing_EfCore10
-    public class TestingEfCore10
+    // Testing_EfCore11
+    public class TestingEfCore11
     {
         public int Id { get; set; } // Id (Primary key)
         public SqlVector<float>? Embedding { get; set; } // Embedding (length: 4944)
@@ -241,13 +241,13 @@ namespace Azure10
         partial void InitializePartial(EntityTypeBuilder<NotificationType> builder);
     }
 
-    // Testing_EfCore10
-    public partial class TestingEfCore10Configuration : IEntityTypeConfiguration<TestingEfCore10>
+    // Testing_EfCore11
+    public partial class TestingEfCore11Configuration : IEntityTypeConfiguration<TestingEfCore11>
     {
-        public void Configure(EntityTypeBuilder<TestingEfCore10> builder)
+        public void Configure(EntityTypeBuilder<TestingEfCore11> builder)
         {
-            builder.ToTable("Testing_EfCore10", "dbo");
-            builder.HasKey(x => x.Id).HasName("PK_Testing_EfCore10").IsClustered();
+            builder.ToTable("Testing_EfCore11", "dbo");
+            builder.HasKey(x => x.Id).HasName("PK_Testing_EfCore11").IsClustered();
 
             builder.Property(x => x.Id).HasColumnName(@"Id").HasColumnType("int").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
             builder.Property(x => x.Embedding).HasColumnName(@"Embedding").HasColumnType("vector(1234)").IsRequired(false);
@@ -255,7 +255,7 @@ namespace Azure10
             InitializePartial(builder);
         }
 
-        partial void InitializePartial(EntityTypeBuilder<TestingEfCore10> builder);
+        partial void InitializePartial(EntityTypeBuilder<TestingEfCore11> builder);
     }
 
 
