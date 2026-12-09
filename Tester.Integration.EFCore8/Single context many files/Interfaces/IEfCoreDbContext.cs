@@ -270,9 +270,9 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Interfaces
         int MinTripSequenceStartNull(ref DateTime? minTripSequenceStartParam);
         // MinTripSequenceStartNullAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        // Unable to determine return model for 'MultipleReturnColumnsFromTempTable'. Error: Invalid object name '#temp'.
-        int MultipleReturnColumnsFromTempTable();
-        Task<int> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken));
+        List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable();
+        List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult);
+        Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken));
 
         int NvarcharTest(string maxOutputParam, string normalOutputParam);
         Task<int> NvarcharTestAsync(string maxOutputParam, string normalOutputParam, CancellationToken cancellationToken = default(CancellationToken));
@@ -365,9 +365,9 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Interfaces
         List<XmlDataV1ReturnModel> XmlDataV1(out int procResult);
         Task<List<XmlDataV1ReturnModel>> XmlDataV1Async(CancellationToken cancellationToken = default(CancellationToken));
 
-        // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-        int XmlDataV2();
-        Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken));
+        List<XmlDataV2ReturnModel> XmlDataV2();
+        List<XmlDataV2ReturnModel> XmlDataV2(out int procResult);
+        Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken));
 
 
         // Table Valued Functions

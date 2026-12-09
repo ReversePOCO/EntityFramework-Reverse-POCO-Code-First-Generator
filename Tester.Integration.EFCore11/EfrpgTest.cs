@@ -380,9 +380,9 @@ public interface IV11EfrpgTestDbContext : IDisposable
     List<XmlDataV1ReturnModel> XmlDataV1(out int procResult);
     Task<List<XmlDataV1ReturnModel>> XmlDataV1Async(CancellationToken cancellationToken = default(CancellationToken));
 
-    // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-    int XmlDataV2();
-    Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken));
+    List<XmlDataV2ReturnModel> XmlDataV2();
+    List<XmlDataV2ReturnModel> XmlDataV2(out int procResult);
+    Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken));
 
 
     // Table Valued Functions
@@ -735,6 +735,7 @@ public partial class V11EfrpgTestDbContext : DbContext, IV11EfrpgTestDbContext
         modelBuilder.Entity<Synonyms_SimpleStoredProcReturnModel>().HasNoKey();
         modelBuilder.Entity<TestReturnStringReturnModel>().HasNoKey();
         modelBuilder.Entity<XmlDataV1ReturnModel>().HasNoKey();
+        modelBuilder.Entity<XmlDataV2ReturnModel>().HasNoKey();
 
         // Table Valued Functions
         modelBuilder.Entity<C182Test1ReturnModel>().HasNoKey();
@@ -2411,23 +2412,32 @@ public partial class V11EfrpgTestDbContext : DbContext, IV11EfrpgTestDbContext
         return procResultData;
     }
 
-    // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-    public int XmlDataV2()
+    public List<XmlDataV2ReturnModel> XmlDataV2()
     {
-        var procResultParam = new SqlParameter { ParameterName = "@procResult", SqlDbType = SqlDbType.Int, Direction = ParameterDirection.Output };
-
-        Database.ExecuteSqlRaw("EXEC @procResult = [dbo].[XmlDataV2] ", procResultParam);
-
-        return (int)procResultParam.Value;
+        int procResult;
+        return XmlDataV2(out procResult);
     }
 
-    public async Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+    public List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
     {
         var procResultParam = new SqlParameter { ParameterName = "@procResult", SqlDbType = SqlDbType.Int, Direction = ParameterDirection.Output };
+        const string sqlCommand = "EXEC @procResult = [dbo].[XmlDataV2]";
+        var procResultData = Set<XmlDataV2ReturnModel>()
+            .FromSqlRaw(sqlCommand, procResultParam)
+            .ToList();
 
-        await Database.ExecuteSqlRawAsync("EXEC @procResult = [dbo].[XmlDataV2]",  new[] {procResultParam}, cancellationToken);
+        procResult = (int) procResultParam.Value;
+        return procResultData;
+    }
 
-        return (int)procResultParam.Value;
+    public async Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+    {
+        const string sqlCommand = "EXEC [dbo].[XmlDataV2]";
+        var procResultData = await Set<XmlDataV2ReturnModel>()
+            .FromSqlRaw(sqlCommand)
+            .ToListAsync(cancellationToken);
+
+        return procResultData;
     }
 
 
@@ -3755,15 +3765,23 @@ public partial class FakeV11EfrpgTestDbContext : IV11EfrpgTestDbContext
         return Task.FromResult(XmlDataV1(out procResult));
     }
 
-    // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-    public int XmlDataV2()
+    public DbSet<XmlDataV2ReturnModel> XmlDataV2ReturnModel { get; set; } = null!;
+    public List<XmlDataV2ReturnModel> XmlDataV2()
     {
-        return 0;
+        int procResult;
+        return XmlDataV2(out procResult);
     }
 
-    public Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+    public List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
     {
-        return Task.FromResult(0);
+        procResult = 0;
+        return new List<XmlDataV2ReturnModel>();
+    }
+
+    public Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+    {
+        int procResult;
+        return Task.FromResult(XmlDataV2(out procResult));
     }
 
     // Table Valued Functions
@@ -8658,6 +8676,12 @@ public class TestReturnStringReturnModel
 public class XmlDataV1ReturnModel
 {
     public DateTime? Column1 { get; set; }
+    public string Column2 { get; set; }
+}
+
+public class XmlDataV2ReturnModel
+{
+    public DateTime Column1 { get; set; }
     public string Column2 { get; set; }
 }
 

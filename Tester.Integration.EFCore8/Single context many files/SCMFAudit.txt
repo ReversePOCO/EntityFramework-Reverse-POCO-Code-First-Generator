@@ -269,6 +269,7 @@ Entities\FFRS_DataFromDboAndFfrsReturnModel.cs
 Entities\FFRS_DataFromDboReturnModel.cs
 Entities\FkTest_HelloReturnModel.cs
 Entities\GetSmallDecimalTestReturnModel.cs
+Entities\MultipleReturnColumnsFromTempTableReturnModel.cs
 Entities\SpacedColumnTvfReturnModel.cs
 Entities\SpatialTypesNoParamsReturnModel.cs
 Entities\SpatialTypesWithParamsReturnModel.cs
@@ -286,3 +287,4 @@ Entities\StpTestUnderscoreTestReturnModel.cs
 Entities\Synonyms_SimpleStoredProcReturnModel.cs
 Entities\TestReturnStringReturnModel.cs
 Entities\XmlDataV1ReturnModel.cs
+Entities\XmlDataV2ReturnModel.cs

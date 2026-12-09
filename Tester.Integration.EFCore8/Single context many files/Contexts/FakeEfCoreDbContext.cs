@@ -827,15 +827,23 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // MinTripSequenceStartNullAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        // Unable to determine return model for 'MultipleReturnColumnsFromTempTable'. Error: Invalid object name '#temp'.
-        public int MultipleReturnColumnsFromTempTable()
+        public DbSet<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTableReturnModel { get; set; } = null!;
+        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable()
         {
-            return 0;
+            int procResult;
+            return MultipleReturnColumnsFromTempTable(out procResult);
         }
 
-        public Task<int> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult)
         {
-            return Task.FromResult(0);
+            procResult = 0;
+            return new List<MultipleReturnColumnsFromTempTableReturnModel>();
+        }
+
+        public Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            int procResult;
+            return Task.FromResult(MultipleReturnColumnsFromTempTable(out procResult));
         }
 
         public int NvarcharTest(string maxOutputParam = "hello", string normalOutputParam = "world")
@@ -1220,15 +1228,23 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             return Task.FromResult(XmlDataV1(out procResult));
         }
 
-        // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-        public int XmlDataV2()
+        public DbSet<XmlDataV2ReturnModel> XmlDataV2ReturnModel { get; set; } = null!;
+        public List<XmlDataV2ReturnModel> XmlDataV2()
         {
-            return 0;
+            int procResult;
+            return XmlDataV2(out procResult);
         }
 
-        public Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        public List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
         {
-            return Task.FromResult(0);
+            procResult = 0;
+            return new List<XmlDataV2ReturnModel>();
+        }
+
+        public Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            int procResult;
+            return Task.FromResult(XmlDataV2(out procResult));
         }
 
         // Table Valued Functions

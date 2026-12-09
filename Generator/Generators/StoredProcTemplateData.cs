@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 
 namespace Efrpg.Generators
 {
@@ -114,7 +115,9 @@ namespace Efrpg.Generators
             ReturnModelsCount = returnModelsCount;
             ExecWithNoReturnModel = execWithNoReturnModel;
             HasError = hasError;
-            Error = error;
+            // The templates write the error into a single-line comment, and SQL Server reports each failing statement
+            // on its own line.
+            Error = string.Join(" ", error.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
 
             CreateDbSetForReturnModel = true;
 

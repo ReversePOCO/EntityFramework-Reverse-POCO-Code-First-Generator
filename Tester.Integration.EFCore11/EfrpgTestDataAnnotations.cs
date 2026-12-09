@@ -288,9 +288,9 @@ namespace V11EfrpgTestDataAnnotations
         int MinTripSequenceStartNull(ref DateTime? minTripSequenceStartParam);
         // MinTripSequenceStartNullAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        // Unable to determine return model for 'MultipleReturnColumnsFromTempTable'. Error: Invalid object name '#temp'.
-        int MultipleReturnColumnsFromTempTable();
-        Task<int> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken));
+        List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable();
+        List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult);
+        Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken));
 
         int NvarcharTest(string maxOutputParam, string normalOutputParam);
         Task<int> NvarcharTestAsync(string maxOutputParam, string normalOutputParam, CancellationToken cancellationToken = default(CancellationToken));
@@ -383,9 +383,9 @@ namespace V11EfrpgTestDataAnnotations
         List<XmlDataV1ReturnModel> XmlDataV1(out int procResult);
         Task<List<XmlDataV1ReturnModel>> XmlDataV1Async(CancellationToken cancellationToken = default(CancellationToken));
 
-        // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-        int XmlDataV2();
-        Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken));
+        List<XmlDataV2ReturnModel> XmlDataV2();
+        List<XmlDataV2ReturnModel> XmlDataV2(out int procResult);
+        Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken));
 
 
         // Table Valued Functions
@@ -713,6 +713,7 @@ namespace V11EfrpgTestDataAnnotations
             modelBuilder.Entity<FFRS_DataFromDboAndFfrsReturnModel>().HasNoKey();
             modelBuilder.Entity<FkTest_HelloReturnModel>().HasNoKey();
             modelBuilder.Entity<GetSmallDecimalTestReturnModel>().HasNoKey();
+            modelBuilder.Entity<MultipleReturnColumnsFromTempTableReturnModel>().HasNoKey();
             modelBuilder.Entity<SpatialTypesNoParamsReturnModel>().HasNoKey();
             modelBuilder.Entity<SpatialTypesWithParamsReturnModel>().HasNoKey();
             modelBuilder.Entity<SpNullableStringReproReturnModel>().HasNoKey();
@@ -726,6 +727,7 @@ namespace V11EfrpgTestDataAnnotations
             modelBuilder.Entity<Synonyms_SimpleStoredProcReturnModel>().HasNoKey();
             modelBuilder.Entity<TestReturnStringReturnModel>().HasNoKey();
             modelBuilder.Entity<XmlDataV1ReturnModel>().HasNoKey();
+            modelBuilder.Entity<XmlDataV2ReturnModel>().HasNoKey();
 
             // Table Valued Functions
             modelBuilder.Entity<C182Test1ReturnModel>().HasNoKey();
@@ -1450,23 +1452,32 @@ namespace V11EfrpgTestDataAnnotations
 
         // MinTripSequenceStartNullAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        // Unable to determine return model for 'MultipleReturnColumnsFromTempTable'. Error: Invalid object name '#temp'.
-        public int MultipleReturnColumnsFromTempTable()
+        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable()
         {
-            var procResultParam = new SqlParameter { ParameterName = "@procResult", SqlDbType = SqlDbType.Int, Direction = ParameterDirection.Output };
-
-            Database.ExecuteSqlRaw("EXEC @procResult = [dbo].[MultipleReturnColumnsFromTempTable] ", procResultParam);
-
-            return (int)procResultParam.Value;
+            int procResult;
+            return MultipleReturnColumnsFromTempTable(out procResult);
         }
 
-        public async Task<int> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult)
         {
             var procResultParam = new SqlParameter { ParameterName = "@procResult", SqlDbType = SqlDbType.Int, Direction = ParameterDirection.Output };
+            const string sqlCommand = "EXEC @procResult = [dbo].[MultipleReturnColumnsFromTempTable]";
+            var procResultData = Set<MultipleReturnColumnsFromTempTableReturnModel>()
+                .FromSqlRaw(sqlCommand, procResultParam)
+                .ToList();
 
-            await Database.ExecuteSqlRawAsync("EXEC @procResult = [dbo].[MultipleReturnColumnsFromTempTable]",  new[] {procResultParam}, cancellationToken);
+            procResult = (int) procResultParam.Value;
+            return procResultData;
+        }
 
-            return (int)procResultParam.Value;
+        public async Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            const string sqlCommand = "EXEC [dbo].[MultipleReturnColumnsFromTempTable]";
+            var procResultData = await Set<MultipleReturnColumnsFromTempTableReturnModel>()
+                .FromSqlRaw(sqlCommand)
+                .ToListAsync(cancellationToken);
+
+            return procResultData;
         }
 
         public int NvarcharTest(string maxOutputParam = "hello", string normalOutputParam = "world")
@@ -2391,23 +2402,32 @@ namespace V11EfrpgTestDataAnnotations
             return procResultData;
         }
 
-        // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-        public int XmlDataV2()
+        public List<XmlDataV2ReturnModel> XmlDataV2()
         {
-            var procResultParam = new SqlParameter { ParameterName = "@procResult", SqlDbType = SqlDbType.Int, Direction = ParameterDirection.Output };
-
-            Database.ExecuteSqlRaw("EXEC @procResult = [dbo].[XmlDataV2] ", procResultParam);
-
-            return (int)procResultParam.Value;
+            int procResult;
+            return XmlDataV2(out procResult);
         }
 
-        public async Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        public List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
         {
             var procResultParam = new SqlParameter { ParameterName = "@procResult", SqlDbType = SqlDbType.Int, Direction = ParameterDirection.Output };
+            const string sqlCommand = "EXEC @procResult = [dbo].[XmlDataV2]";
+            var procResultData = Set<XmlDataV2ReturnModel>()
+                .FromSqlRaw(sqlCommand, procResultParam)
+                .ToList();
 
-            await Database.ExecuteSqlRawAsync("EXEC @procResult = [dbo].[XmlDataV2]",  new[] {procResultParam}, cancellationToken);
+            procResult = (int) procResultParam.Value;
+            return procResultData;
+        }
 
-            return (int)procResultParam.Value;
+        public async Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            const string sqlCommand = "EXEC [dbo].[XmlDataV2]";
+            var procResultData = await Set<XmlDataV2ReturnModel>()
+                .FromSqlRaw(sqlCommand)
+                .ToListAsync(cancellationToken);
+
+            return procResultData;
         }
 
 
@@ -3333,15 +3353,23 @@ namespace V11EfrpgTestDataAnnotations
 
         // MinTripSequenceStartNullAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        // Unable to determine return model for 'MultipleReturnColumnsFromTempTable'. Error: Invalid object name '#temp'.
-        public int MultipleReturnColumnsFromTempTable()
+        public DbSet<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTableReturnModel { get; set; } = null!;
+        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable()
         {
-            return 0;
+            int procResult;
+            return MultipleReturnColumnsFromTempTable(out procResult);
         }
 
-        public Task<int> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult)
         {
-            return Task.FromResult(0);
+            procResult = 0;
+            return new List<MultipleReturnColumnsFromTempTableReturnModel>();
+        }
+
+        public Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            int procResult;
+            return Task.FromResult(MultipleReturnColumnsFromTempTable(out procResult));
         }
 
         public int NvarcharTest(string maxOutputParam = "hello", string normalOutputParam = "world")
@@ -3726,15 +3754,23 @@ namespace V11EfrpgTestDataAnnotations
             return Task.FromResult(XmlDataV1(out procResult));
         }
 
-        // Unable to determine return model for 'XmlDataV2'. Error: Mutator 'modify()' on '@someXml' cannot be called on a null value.
-        public int XmlDataV2()
+        public DbSet<XmlDataV2ReturnModel> XmlDataV2ReturnModel { get; set; } = null!;
+        public List<XmlDataV2ReturnModel> XmlDataV2()
         {
-            return 0;
+            int procResult;
+            return XmlDataV2(out procResult);
         }
 
-        public Task<int> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        public List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
         {
-            return Task.FromResult(0);
+            procResult = 0;
+            return new List<XmlDataV2ReturnModel>();
+        }
+
+        public Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            int procResult;
+            return Task.FromResult(XmlDataV2(out procResult));
         }
 
         // Table Valued Functions
@@ -8666,6 +8702,12 @@ namespace V11EfrpgTestDataAnnotations
         public decimal? KoeffVed { get; set; }
     }
 
+    public class MultipleReturnColumnsFromTempTableReturnModel
+    {
+        public int Col1 { get; set; }
+        public int Col2 { get; set; }
+    }
+
     public class SpacedColumnTvfReturnModel
     {
         public int? Id { get; set; }
@@ -8852,6 +8894,12 @@ namespace V11EfrpgTestDataAnnotations
     public class XmlDataV1ReturnModel
     {
         public DateTime? Column1 { get; set; }
+        public string Column2 { get; set; }
+    }
+
+    public class XmlDataV2ReturnModel
+    {
+        public DateTime Column1 { get; set; }
         public string Column2 { get; set; }
     }
 
