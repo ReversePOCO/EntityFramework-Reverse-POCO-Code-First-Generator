@@ -734,19 +734,6 @@
       "runtimeOnly": false
     },
     {
-      "name": "IncludeTemporalHistoryTables",
-      "wikiPage": "Settings-Reference",
-      "type": "bool",
-      "kind": "bool",
-      "section": "Other settings",
-      "help": "EF Core 8+ SQL Server only. Temporal tables are mapped with IsTemporal(). If false, their history tables are not generated as entities, as EF Core manages them.",
-      "defaultValue": "false",
-      "inDatabaseTt": true,
-      "commentedOut": false,
-      "multiLine": false,
-      "runtimeOnly": false
-    },
-    {
       "name": "IncludeFieldNameConstants",
       "wikiPage": "Settings.IncludeFieldNameConstants",
       "type": "bool",

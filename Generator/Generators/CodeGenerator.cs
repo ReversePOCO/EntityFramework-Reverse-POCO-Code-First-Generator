@@ -458,17 +458,13 @@ namespace Efrpg.Generators
                 SqlParameterValue = Settings.SqlParameterValue(),
                 Triggers = _tables.Where(x => !string.IsNullOrEmpty(x.Table.TriggerName) || x.Table.Columns.Any(c => c.IsComputed))
                                                                 .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = x.Table.TriggerName ?? "HasComputedColumn" }).ToList(),
-                MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList(),
-                TemporalTables = Settings.SupportsTemporalTables()
-                    ? _tables.Where(x => x.Table.Temporal != null).Select(x => CreateTemporalTable(x.Table)).ToList()
-                    : new List<TemporalTable>()
+                MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList()
             };
 
             data.hasIndexes = data.indexes.Any();
             data.hasTriggers = data.Triggers.Any();
             data.hasSequences = data.Sequences.Any();
             data.hasMemoryOptimisedTables = data.MemoryOptimisedTables.Any();
-            data.hasTemporalTables = data.TemporalTables.Any();
 
             var co = new CodeOutput(string.Empty, filename, "Database context", Settings.ContextFolder, _globalUsings);
             co.AddUsings(_template.DatabaseContextUsings(data));
@@ -477,27 +473,21 @@ namespace Efrpg.Generators
             return co;
         }
 
-        // The period columns are usually also mapped as ordinary properties, so the property name is used. If a column is
-        // hidden or missing, EF Core creates a shadow property of that name instead, which HasColumnName still maps.
         private static TemporalTable CreateTemporalTable(Table table)
         {
             var temporal = table.Temporal;
+            var periodStartColumn = table.Columns.Single(x => x.DbName == temporal.PeriodStartColumn);
+            var periodEndColumn = table.Columns.Single(x => x.DbName == temporal.PeriodEndColumn);
             return new TemporalTable
             {
-                TableName         = table.NameHumanCaseWithSuffix(),
-                HistoryTableName  = temporal.HistoryTableName,
-                HistorySchemaName = temporal.HistorySchemaName,
-                PeriodStartProperty = PeriodPropertyName(table, temporal.PeriodStartColumn),
-                PeriodStartColumn   = temporal.PeriodStartColumn,
-                PeriodEndProperty   = PeriodPropertyName(table, temporal.PeriodEndColumn),
-                PeriodEndColumn     = temporal.PeriodEndColumn,
+                TableName            = table.NameHumanCaseWithSuffix(),
+                HistoryTableName     = temporal.HistoryTableName,
+                HistorySchemaName    = temporal.HistorySchemaName,
+                PeriodStartColumn    = temporal.PeriodStartColumn,
+                PeriodStartPrecision = periodStartColumn.DateTimePrecision,
+                PeriodEndColumn      = temporal.PeriodEndColumn,
+                PeriodEndPrecision   = periodEndColumn.DateTimePrecision,
             };
-        }
-
-        private static string PeriodPropertyName(Table table, string columnName)
-        {
-            var column = table.Columns.FirstOrDefault(c => c.DbName == columnName && !c.Hidden);
-            return column != null ? column.NameHumanCase : columnName;
         }
 
         // The namespaces PostgreSQL's own column types live in. In one generated file the context's usings happened to
@@ -802,6 +792,10 @@ namespace Efrpg.Generators
 
             var data = new PocoConfigurationModel
             {
+                HasTemporalTable = Settings.SupportsTemporalTables() && table.Temporal != null,
+                TemporalMapping = Settings.SupportsTemporalTables() && table.Temporal != null
+                    ? CreateTemporalTable(table)
+                    : null,
                 UseHasNoKey = IsEfCore8Plus && table.IsView && !table.HasPrimaryKey,
                 Name = table.DbName,
                 ToTableOrView = (IsEfCore8Plus && table.IsView && !table.HasPrimaryKey) ? "ToView" : "ToTable",

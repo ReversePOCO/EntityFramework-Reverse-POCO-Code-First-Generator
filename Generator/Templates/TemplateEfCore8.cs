@@ -348,18 +348,6 @@ using {{this}};{{#newline}}
 {{/each}}
 {{/if}}
 
-{{#if hasTemporalTables}}
-{{#newline}}
-{{#each TemporalTables}}
-        modelBuilder.Entity<{{TableName}}>().ToTable(tb => tb.IsTemporal(ttb =>{{#newline}}
-        {{{#newline}}
-            ttb.UseHistoryTable(""{{HistoryTableName}}"", ""{{HistorySchemaName}}"");{{#newline}}
-            ttb.HasPeriodStart(""{{PeriodStartProperty}}"").HasColumnName(""{{PeriodStartColumn}}"");{{#newline}}
-            ttb.HasPeriodEnd(""{{PeriodEndProperty}}"").HasColumnName(""{{PeriodEndColumn}}"");{{#newline}}
-        }));{{#newline}}
-{{/each}}
-{{/if}}
-
 {{#if hasTriggers}}
 {{#newline}}
 {{#each Triggers}}
@@ -1900,6 +1888,14 @@ public class FakeDbContextTransaction : IDbContextTransaction{{#newline}}
 {{#else}}
         builder.{{ToTableOrView}}(""{{Name}}""{{#if HasTableComment}}, t => t.HasComment(@""{{TableComment}}""){{/if}});{{#newline}}
 {{/if}}
+{{/if}}
+{{#if HasTemporalTable}}
+        builder.ToTable(tb => tb.IsTemporal(ttb =>{{#newline}}
+        {{{#newline}}
+            ttb.UseHistoryTable(""{{TemporalMapping.HistoryTableName}}"", ""{{TemporalMapping.HistorySchemaName}}"");{{#newline}}
+            ttb.HasPeriodStart(""{{TemporalMapping.PeriodStartColumn}}"").HasColumnName(""{{TemporalMapping.PeriodStartColumn}}"").HasPrecision({{TemporalMapping.PeriodStartPrecision}});{{#newline}}
+            ttb.HasPeriodEnd(""{{TemporalMapping.PeriodEndColumn}}"").HasColumnName(""{{TemporalMapping.PeriodEndColumn}}"").HasPrecision({{TemporalMapping.PeriodEndPrecision}});{{#newline}}
+        }));{{#newline}}
 {{/if}}
         {{PrimaryKeyNameHumanCase}}{{#newline}}{{#newline}}
 

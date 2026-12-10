@@ -552,7 +552,7 @@ namespace Efrpg.Generators
 
                     // Check if table is excluded
                     var table = new Table(filter, schema, tn.TableName, tn.IsView);
-                    if (filter.IsExcluded(table) || temporalHistoryTables.Contains(tn.SchemaName + "." + tn.TableName))
+                    if (filter.IsExcluded(table) || temporalHistoryTables.Contains(new TemporalHistoryTableIdentifier(tn.SchemaName, tn.TableName)))
                     {
                         exclude = true;
                         if (!deleteFilteredOutFiles)
@@ -867,24 +867,64 @@ namespace Efrpg.Generators
                 foreach (var temporal in temporalTables)
                 {
                     var t = filter.Tables.GetTable(temporal.TableName, temporal.SchemaName);
-                    if (t != null)
-                        t.Temporal = temporal;
+                    if (t == null)
+                        continue;
+
+                    t.Temporal = temporal;
+
+                    // SQL Server temporal period properties must be shadow properties in EF Core.
+                    foreach (var column in t.Columns)
+                    {
+                        if (column.DbName == temporal.PeriodStartColumn || column.DbName == temporal.PeriodEndColumn)
+                            column.Hidden = true;
+                    }
                 }
             }
         }
 
-        // History tables are owned by EF Core through IsTemporal(), so generating them as entities as well would map
-        // the same table twice. Only excluded when the temporal mapping is actually going to be generated.
-        private HashSet<string> TemporalHistoryTablesToExclude()
+        private HashSet<TemporalHistoryTableIdentifier> TemporalHistoryTablesToExclude()
         {
-            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (Settings.IncludeTemporalHistoryTables || !Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
+            var result = new HashSet<TemporalHistoryTableIdentifier>();
+            if (!Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
                 return result;
 
             foreach (var temporal in _result.TemporalTables)
-                result.Add(temporal.HistorySchemaName + "." + temporal.HistoryTableName);
+                result.Add(new TemporalHistoryTableIdentifier(temporal.HistorySchemaName, temporal.HistoryTableName));
 
             return result;
+        }
+
+        private sealed class TemporalHistoryTableIdentifier : IEquatable<TemporalHistoryTableIdentifier>
+        {
+            private readonly string _schemaName;
+            private readonly string _tableName;
+
+            public TemporalHistoryTableIdentifier(string schemaName, string tableName)
+            {
+                _schemaName = schemaName;
+                _tableName = tableName;
+            }
+
+            public bool Equals(TemporalHistoryTableIdentifier other)
+            {
+                return other != null &&
+                       string.Equals(_schemaName, other._schemaName, StringComparison.Ordinal) &&
+                       string.Equals(_tableName, other._tableName, StringComparison.Ordinal);
+            }
+
+            public override bool Equals(object obj)
+            {
+                return Equals(obj as TemporalHistoryTableIdentifier);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return (StringComparer.Ordinal.GetHashCode(_schemaName ?? string.Empty) * 397) ^
+                           StringComparer.Ordinal.GetHashCode(_tableName ?? string.Empty);
+                }
+            }
         }
 
         private void AddMemoryOptimisedTablesToFilters(List<RawMemoryOptimisedTable> memoryOptimisedTables)

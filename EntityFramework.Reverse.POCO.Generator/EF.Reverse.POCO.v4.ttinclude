@@ -97,7 +97,6 @@
         public static bool UsePrivateSetterForComputedColumns = true; // If the columns is computed, use a private setter.
         public static bool IncludeGeneratorVersionInCode = false; // If true, will include the version number of the generator in the generated code (Settings.ShowLicenseInfo must also be true).
         public static bool TrimCharFields = false; // EF Core option only. If true, will TrimEnd() 'char' fields when read from the database.
-        public static bool IncludeTemporalHistoryTables = false; // EF Core 8+ SQL Server only. Temporal tables are mapped with IsTemporal(). If false, their history tables are not generated as entities, as EF Core manages them.
         public static bool IncludeFieldNameConstants = false; // Will include public const string {{NameHumanCase}}Field = "{{NameHumanCase}}"; in the generated POCO class. It allows you to use a constant instead of magic strings.
         public static bool UsePropertiesForStoredProcResultSets = false; // Stored procedure result set return models are rendered as fields (false) or properties (true).
         public static bool MergeMultipleStoredProcModelsIfAllSame = true; // Some stored procedures are reported as having multiple result sets when in fact there is only one. Set this to true to merge identical result sets.
@@ -3603,17 +3602,13 @@
                 SqlParameterValue = Settings.SqlParameterValue(),
                 Triggers = _tables.Where(x => !string.IsNullOrEmpty(x.Table.TriggerName) || x.Table.Columns.Any(c => c.IsComputed))
                                                                 .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = x.Table.TriggerName ?? "HasComputedColumn" }).ToList(),
-                MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList(),
-                TemporalTables = Settings.SupportsTemporalTables()
-                    ? _tables.Where(x => x.Table.Temporal != null).Select(x => CreateTemporalTable(x.Table)).ToList()
-                    : new List<TemporalTable>()
+                MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList()
             };
 
             data.hasIndexes = data.indexes.Any();
             data.hasTriggers = data.Triggers.Any();
             data.hasSequences = data.Sequences.Any();
             data.hasMemoryOptimisedTables = data.MemoryOptimisedTables.Any();
-            data.hasTemporalTables = data.TemporalTables.Any();
 
             var co = new CodeOutput(string.Empty, filename, "Database context", Settings.ContextFolder, _globalUsings);
             co.AddUsings(_template.DatabaseContextUsings(data));
@@ -3622,27 +3617,21 @@
             return co;
         }
 
-        // The period columns are usually also mapped as ordinary properties, so the property name is used. If a column is
-        // hidden or missing, EF Core creates a shadow property of that name instead, which HasColumnName still maps.
         private static TemporalTable CreateTemporalTable(Table table)
         {
             var temporal = table.Temporal;
+            var periodStartColumn = table.Columns.Single(x => x.DbName == temporal.PeriodStartColumn);
+            var periodEndColumn = table.Columns.Single(x => x.DbName == temporal.PeriodEndColumn);
             return new TemporalTable
             {
                 TableName         = table.NameHumanCaseWithSuffix(),
                 HistoryTableName  = temporal.HistoryTableName,
                 HistorySchemaName = temporal.HistorySchemaName,
-                PeriodStartProperty = PeriodPropertyName(table, temporal.PeriodStartColumn),
-                PeriodStartColumn   = temporal.PeriodStartColumn,
-                PeriodEndProperty   = PeriodPropertyName(table, temporal.PeriodEndColumn),
-                PeriodEndColumn     = temporal.PeriodEndColumn,
+                PeriodStartColumn = temporal.PeriodStartColumn,
+                PeriodStartPrecision = periodStartColumn.DateTimePrecision,
+                PeriodEndColumn   = temporal.PeriodEndColumn,
+                PeriodEndPrecision = periodEndColumn.DateTimePrecision,
             };
-        }
-
-        private static string PeriodPropertyName(Table table, string columnName)
-        {
-            var column = table.Columns.FirstOrDefault(c => c.DbName == columnName && !c.Hidden);
-            return column != null ? column.NameHumanCase : columnName;
         }
 
         // The namespaces PostgreSQL's own column types live in. In one generated file the context's usings happened to
@@ -3947,6 +3936,10 @@
 
             var data = new PocoConfigurationModel
             {
+                HasTemporalTable = Settings.SupportsTemporalTables() && table.Temporal != null,
+                TemporalMapping = Settings.SupportsTemporalTables() && table.Temporal != null
+                    ? CreateTemporalTable(table)
+                    : null,
                 UseHasNoKey = IsEfCore8Plus && table.IsView && !table.HasPrimaryKey,
                 Name = table.DbName,
                 ToTableOrView = (IsEfCore8Plus && table.IsView && !table.HasPrimaryKey) ? "ToView" : "ToTable",
@@ -4864,7 +4857,7 @@
 
                     // Check if table is excluded
                     var table = new Table(filter, schema, tn.TableName, tn.IsView);
-                    if (filter.IsExcluded(table) || temporalHistoryTables.Contains(tn.SchemaName + "." + tn.TableName))
+                    if (filter.IsExcluded(table) || temporalHistoryTables.Contains(new TemporalHistoryTableIdentifier(tn.SchemaName, tn.TableName)))
                     {
                         exclude = true;
                         if (!deleteFilteredOutFiles)
@@ -5179,24 +5172,64 @@
                 foreach (var temporal in temporalTables)
                 {
                     var t = filter.Tables.GetTable(temporal.TableName, temporal.SchemaName);
-                    if (t != null)
-                        t.Temporal = temporal;
+                    if (t == null)
+                        continue;
+
+                    t.Temporal = temporal;
+
+                    // SQL Server temporal period properties must be shadow properties in EF Core.
+                    foreach (var column in t.Columns)
+                    {
+                        if (column.DbName == temporal.PeriodStartColumn || column.DbName == temporal.PeriodEndColumn)
+                            column.Hidden = true;
+                    }
                 }
             }
         }
 
-        // History tables are owned by EF Core through IsTemporal(), so generating them as entities as well would map
-        // the same table twice. Only excluded when the temporal mapping is actually going to be generated.
-        private HashSet<string> TemporalHistoryTablesToExclude()
+        private HashSet<TemporalHistoryTableIdentifier> TemporalHistoryTablesToExclude()
         {
-            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (Settings.IncludeTemporalHistoryTables || !Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
+            var result = new HashSet<TemporalHistoryTableIdentifier>();
+            if (!Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
                 return result;
 
             foreach (var temporal in _result.TemporalTables)
-                result.Add(temporal.HistorySchemaName + "." + temporal.HistoryTableName);
+                result.Add(new TemporalHistoryTableIdentifier(temporal.HistorySchemaName, temporal.HistoryTableName));
 
             return result;
+        }
+
+        private sealed class TemporalHistoryTableIdentifier : IEquatable<TemporalHistoryTableIdentifier>
+        {
+            private readonly string _schemaName;
+            private readonly string _tableName;
+
+            public TemporalHistoryTableIdentifier(string schemaName, string tableName)
+            {
+                _schemaName = schemaName;
+                _tableName = tableName;
+            }
+
+            public bool Equals(TemporalHistoryTableIdentifier other)
+            {
+                return other != null &&
+                       string.Equals(_schemaName, other._schemaName, StringComparison.Ordinal) &&
+                       string.Equals(_tableName, other._tableName, StringComparison.Ordinal);
+            }
+
+            public override bool Equals(object obj)
+            {
+                return Equals(obj as TemporalHistoryTableIdentifier);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return (StringComparer.Ordinal.GetHashCode(_schemaName ?? string.Empty) * 397) ^
+                           StringComparer.Ordinal.GetHashCode(_tableName ?? string.Empty);
+                }
+            }
         }
 
         private void AddMemoryOptimisedTablesToFilters(List<RawMemoryOptimisedTable> memoryOptimisedTables)
@@ -15837,8 +15870,6 @@ and limitations under the License.
         public List<Trigger> Triggers { get; set; }
         public bool hasMemoryOptimisedTables { get; set; }
         public List<string> MemoryOptimisedTables { get; set; }
-        public bool hasTemporalTables { get; set; }
-        public List<TemporalTable> TemporalTables { get; set; }
     }
     public class FactoryModel
     {
@@ -15909,6 +15940,8 @@ and limitations under the License.
     public class PocoConfigurationModel
     {
         public string Name { get; set; }
+        public bool HasTemporalTable { get; set; }
+        public TemporalTable TemporalMapping { get; set; }
         public string ConfigurationClassName { get; set; }
         public string NameHumanCaseWithSuffix { get; set; }
         public string Schema { get; set; }
@@ -16028,10 +16061,10 @@ and limitations under the License.
         public string TableName { get; set; }
         public string HistoryTableName { get; set; }
         public string HistorySchemaName { get; set; }
-        public string PeriodStartProperty { get; set; }
         public string PeriodStartColumn { get; set; }
-        public string PeriodEndProperty { get; set; }
+        public int PeriodStartPrecision { get; set; }
         public string PeriodEndColumn { get; set; }
+        public int PeriodEndPrecision { get; set; }
     }
     public class Trigger
     {
@@ -17795,18 +17828,6 @@ using {{this}};{{#newline}}
 {{/each}}
 {{/if}}
 
-{{#if hasTemporalTables}}
-{{#newline}}
-{{#each TemporalTables}}
-        modelBuilder.Entity<{{TableName}}>().ToTable(tb => tb.IsTemporal(ttb =>{{#newline}}
-        {{{#newline}}
-            ttb.UseHistoryTable(""{{HistoryTableName}}"", ""{{HistorySchemaName}}"");{{#newline}}
-            ttb.HasPeriodStart(""{{PeriodStartProperty}}"").HasColumnName(""{{PeriodStartColumn}}"");{{#newline}}
-            ttb.HasPeriodEnd(""{{PeriodEndProperty}}"").HasColumnName(""{{PeriodEndColumn}}"");{{#newline}}
-        }));{{#newline}}
-{{/each}}
-{{/if}}
-
 {{#if hasTriggers}}
 {{#newline}}
 {{#each Triggers}}
@@ -19347,6 +19368,14 @@ public class FakeDbContextTransaction : IDbContextTransaction{{#newline}}
 {{#else}}
         builder.{{ToTableOrView}}(""{{Name}}""{{#if HasTableComment}}, t => t.HasComment(@""{{TableComment}}""){{/if}});{{#newline}}
 {{/if}}
+{{/if}}
+{{#if HasTemporalTable}}
+        builder.ToTable(tb => tb.IsTemporal(ttb =>{{#newline}}
+        {{{#newline}}
+            ttb.UseHistoryTable(""{{TemporalMapping.HistoryTableName}}"", ""{{TemporalMapping.HistorySchemaName}}"");{{#newline}}
+            ttb.HasPeriodStart(""{{TemporalMapping.PeriodStartColumn}}"").HasColumnName(""{{TemporalMapping.PeriodStartColumn}}"").HasPrecision({{TemporalMapping.PeriodStartPrecision}});{{#newline}}
+            ttb.HasPeriodEnd(""{{TemporalMapping.PeriodEndColumn}}"").HasColumnName(""{{TemporalMapping.PeriodEndColumn}}"").HasPrecision({{TemporalMapping.PeriodEndPrecision}});{{#newline}}
+        }));{{#newline}}
 {{/if}}
         {{PrimaryKeyNameHumanCase}}{{#newline}}{{#newline}}
 

@@ -106,6 +106,7 @@ namespace Generator.Tests.Unit
                 Assert.That(result.Sequences,             Is.Not.Empty, "Sequences");
                 Assert.That(result.Triggers,              Is.Not.Empty, "Triggers");
                 Assert.That(result.MemoryOptimisedTables, Is.Not.Empty, "MemoryOptimisedTables");
+                Assert.That(result.TemporalTables,        Is.Not.Empty, "TemporalTables");
                 Assert.That(result.ExtendedProperties,    Is.Not.Empty, "ExtendedProperties");
                 Assert.That(result.Errors,                Is.Not.Empty, "Errors");
             });
