@@ -51,6 +51,7 @@ namespace Efrpg.Readers
             result.Sequences             = Rows(root, "Sequences",            ReadSequence);
             result.Triggers              = Rows(root, "Triggers",             ReadTrigger);
             result.MemoryOptimisedTables = Rows(root, "MemoryOptimisedTables",ReadMemoryOptimisedTable);
+            result.TemporalTables        = Rows(root, "TemporalTables",       ReadTemporalTable); // Absent from older tools, which reads as no temporal tables
             result.StoredProcedures      = Rows(root, "StoredProcedures",     ReadStoredProcedure);
             result.Errors                = Rows(root, "Errors",               ReadError);
 
@@ -160,6 +161,15 @@ namespace Efrpg.Readers
         private static RawMemoryOptimisedTable ReadMemoryOptimisedTable(XElement e)
         {
             return new RawMemoryOptimisedTable(Str(e, "schemaName"), Str(e, "tableName"));
+        }
+
+        private static RawTemporalTable ReadTemporalTable(XElement e)
+        {
+            return new RawTemporalTable(
+                Str(e, "schemaName"), Str(e, "tableName"),
+                Str(e, "historySchemaName"), Str(e, "historyTableName"),
+                Str(e, "periodStartColumn"), Str(e, "periodEndColumn")
+            );
         }
 
         private static RawStoredProcedure ReadStoredProcedure(XElement e)

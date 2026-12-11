@@ -24,6 +24,7 @@ namespace Efrpg
         public bool HasPrimaryKey;
         public bool RemoveTable;
         public bool IsMemoryOptimised;
+        public RawTemporalTable Temporal; // Set when this is a SQL Server system-versioned temporal table
         public string AdditionalComment;
         public string PluralNameOverride;
         public string DbSetModifier = "public";

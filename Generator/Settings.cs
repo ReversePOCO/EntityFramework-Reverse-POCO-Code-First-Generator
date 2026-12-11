@@ -969,6 +969,7 @@ namespace Efrpg
         public static bool IsEfCore9Plus() => EfCoreVersion() >= 9;
         public static bool IsEfCore10Plus() => EfCoreVersion() >= 10;
         public static bool IsEfCore11Plus() => EfCoreVersion() >= 11;
+        public static bool SupportsTemporalTables() => IsEfCore8Plus() && DatabaseType == DatabaseType.SqlServer; // IsTemporal() is in the SQL Server provider only
         public static int EfCoreVersion()
         {
             switch (TemplateType)

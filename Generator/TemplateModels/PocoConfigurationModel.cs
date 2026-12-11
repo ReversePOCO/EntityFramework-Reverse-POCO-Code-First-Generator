@@ -5,6 +5,8 @@ namespace Efrpg.TemplateModels
     public class PocoConfigurationModel
     {
         public string Name { get; set; }
+        public bool HasTemporalTable { get; set; }
+        public TemporalTable TemporalMapping { get; set; }
         public string ConfigurationClassName { get; set; }
         public string NameHumanCaseWithSuffix { get; set; }
         public string Schema { get; set; }

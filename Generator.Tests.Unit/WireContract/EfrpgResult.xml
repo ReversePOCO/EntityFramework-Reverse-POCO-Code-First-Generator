@@ -10,6 +10,9 @@
     before multi-context generation was removed, because a healthy run emits none and the element must be
     exercised; the MultiContextSettings element itself went when the feature did.
 
+    The TemporalTables section was captured with efrpg 1.4.1 from the same temporal table definitions
+    in a local SQL Server scratch database; the other reduced sections are retained from the original capture.
+
     The Licence element is from a real run with its values replaced: a real one carries the licence
     owner's name, company and documents path, none of which belongs in a committed file.
 

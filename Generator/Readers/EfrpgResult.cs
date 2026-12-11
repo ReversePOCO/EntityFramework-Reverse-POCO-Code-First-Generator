@@ -23,6 +23,7 @@ namespace Efrpg.Readers
         public List<RawTrigger>              Triggers              { get; set; } = new List<RawTrigger>();
         public List<RawMemoryOptimisedTable> MemoryOptimisedTables { get; set; } = new List<RawMemoryOptimisedTable>();
         public List<RawExtendedProperty>     ExtendedProperties    { get; set; } = new List<RawExtendedProperty>();
+        public List<RawTemporalTable>        TemporalTables        { get; set; } = new List<RawTemporalTable>();
 
         public bool HasErrors => Errors.Any();
     }

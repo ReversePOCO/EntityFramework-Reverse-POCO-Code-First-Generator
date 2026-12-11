@@ -473,6 +473,23 @@ namespace Efrpg.Generators
             return co;
         }
 
+        private static TemporalTable CreateTemporalTable(Table table)
+        {
+            var temporal = table.Temporal;
+            var periodStartColumn = table.Columns.Single(x => x.DbName == temporal.PeriodStartColumn);
+            var periodEndColumn = table.Columns.Single(x => x.DbName == temporal.PeriodEndColumn);
+            return new TemporalTable
+            {
+                TableName            = table.NameHumanCaseWithSuffix(),
+                HistoryTableName     = temporal.HistoryTableName,
+                HistorySchemaName    = temporal.HistorySchemaName,
+                PeriodStartColumn    = temporal.PeriodStartColumn,
+                PeriodStartPrecision = periodStartColumn.DateTimePrecision,
+                PeriodEndColumn      = temporal.PeriodEndColumn,
+                PeriodEndPrecision   = periodEndColumn.DateTimePrecision,
+            };
+        }
+
         // The namespaces PostgreSQL's own column types live in. In one generated file the context's usings happened to
         // cover NpgsqlTypes and System.Collections, but nothing imported PhysicalAddress's namespace, and a POCO in a
         // file of its own had none of them.
@@ -775,6 +792,10 @@ namespace Efrpg.Generators
 
             var data = new PocoConfigurationModel
             {
+                HasTemporalTable = Settings.SupportsTemporalTables() && table.Temporal != null,
+                TemporalMapping = Settings.SupportsTemporalTables() && table.Temporal != null
+                    ? CreateTemporalTable(table)
+                    : null,
                 UseHasNoKey = IsEfCore8Plus && table.IsView && !table.HasPrimaryKey,
                 Name = table.DbName,
                 ToTableOrView = (IsEfCore8Plus && table.IsView && !table.HasPrimaryKey) ? "ToView" : "ToTable",

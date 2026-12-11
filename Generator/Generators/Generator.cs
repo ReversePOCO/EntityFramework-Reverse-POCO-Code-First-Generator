@@ -479,6 +479,9 @@ namespace Efrpg.Generators
                     AddTriggersToFilters(_result.Triggers);
                 }
 
+                if (Settings.SupportsTemporalTables())
+                    AddTemporalTablesToFilters(_result.TemporalTables);
+
                 SetupEntityAndConfig(); // Must be done last
             }
             catch (Exception x)
@@ -522,6 +525,7 @@ namespace Efrpg.Generators
                 .ToList();
 
             var deleteFilteredOutFiles = Settings.GenerateSeparateFiles;
+            var temporalHistoryTables = TemporalHistoryTablesToExclude();
             var enumNames = (Settings.Enumerations ?? new List<EnumerationSettings>())
                 .Select(x => x.Name)
                 .Where(x => !string.IsNullOrEmpty(x))
@@ -548,7 +552,7 @@ namespace Efrpg.Generators
 
                     // Check if table is excluded
                     var table = new Table(filter, schema, tn.TableName, tn.IsView);
-                    if (filter.IsExcluded(table))
+                    if (filter.IsExcluded(table) || temporalHistoryTables.Contains(new TemporalHistoryTableIdentifier(tn.SchemaName, tn.TableName)))
                     {
                         exclude = true;
                         if (!deleteFilteredOutFiles)
@@ -847,6 +851,78 @@ namespace Efrpg.Generators
 
                     // Only store the one trigger name as EFCore 7+ does not care what its name is. It only cares that there is one present.
                     t.TriggerName = trigger.TriggerName;
+                }
+            }
+        }
+
+        private void AddTemporalTablesToFilters(List<RawTemporalTable> temporalTables)
+        {
+            if (temporalTables == null || !temporalTables.Any())
+                return;
+
+            foreach (var filterKeyValuePair in FilterList.GetFilters())
+            {
+                var filter = filterKeyValuePair.Value;
+
+                foreach (var temporal in temporalTables)
+                {
+                    var t = filter.Tables.GetTable(temporal.TableName, temporal.SchemaName);
+                    if (t == null)
+                        continue;
+
+                    t.Temporal = temporal;
+
+                    // SQL Server temporal period properties must be shadow properties in EF Core.
+                    foreach (var column in t.Columns)
+                    {
+                        if (column.DbName == temporal.PeriodStartColumn || column.DbName == temporal.PeriodEndColumn)
+                            column.Hidden = true;
+                    }
+                }
+            }
+        }
+
+        private HashSet<TemporalHistoryTableIdentifier> TemporalHistoryTablesToExclude()
+        {
+            var result = new HashSet<TemporalHistoryTableIdentifier>();
+            if (!Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
+                return result;
+
+            foreach (var temporal in _result.TemporalTables)
+                result.Add(new TemporalHistoryTableIdentifier(temporal.HistorySchemaName, temporal.HistoryTableName));
+
+            return result;
+        }
+
+        private sealed class TemporalHistoryTableIdentifier : IEquatable<TemporalHistoryTableIdentifier>
+        {
+            private readonly string _schemaName;
+            private readonly string _tableName;
+
+            public TemporalHistoryTableIdentifier(string schemaName, string tableName)
+            {
+                _schemaName = schemaName;
+                _tableName = tableName;
+            }
+
+            public bool Equals(TemporalHistoryTableIdentifier other)
+            {
+                return other != null &&
+                       string.Equals(_schemaName, other._schemaName, StringComparison.Ordinal) &&
+                       string.Equals(_tableName, other._tableName, StringComparison.Ordinal);
+            }
+
+            public override bool Equals(object obj)
+            {
+                return Equals(obj as TemporalHistoryTableIdentifier);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return (StringComparer.Ordinal.GetHashCode(_schemaName ?? string.Empty) * 397) ^
+                           StringComparer.Ordinal.GetHashCode(_tableName ?? string.Empty);
                 }
             }
         }
