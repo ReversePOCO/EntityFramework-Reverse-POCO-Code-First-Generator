@@ -113,7 +113,6 @@ Entities\TblOrderError.cs
 Entities\TblOrderErrorsAb.cs
 Entities\TblOrderLine.cs
 Entities\TemporalDepartment.cs
-Entities\TemporalDepartmentHistory.cs
 Entities\Test.cs
 Entities\ThisIsMemoryOptimised.cs
 Entities\Ticket.cs
@@ -234,7 +233,6 @@ Configuration\TblOrderErrorConfiguration.cs
 Configuration\TblOrderErrorsAbConfiguration.cs
 Configuration\TblOrderLineConfiguration.cs
 Configuration\TemporalDepartmentConfiguration.cs
-Configuration\TemporalDepartmentHistoryConfiguration.cs
 Configuration\ThisIsMemoryOptimisedConfiguration.cs
 Configuration\TicketConfiguration.cs
 Configuration\TimestampNotNullConfiguration.cs

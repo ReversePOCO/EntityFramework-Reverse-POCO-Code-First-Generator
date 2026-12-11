@@ -138,7 +138,6 @@ namespace V10EfrpgTestDataAnnotations
         DbSet<TblOrderErrorsAb> TblOrderErrorsAbs { get; set; } // tblOrderErrorsAB_
         DbSet<TblOrderLine> TblOrderLines { get; set; } // tblOrderLines
         DbSet<TemporalDepartment> TemporalDepartments { get; set; } // TemporalDepartment
-        DbSet<TemporalDepartmentHistory> TemporalDepartmentHistories { get; set; } // TemporalDepartmentHistory
         DbSet<ThisIsMemoryOptimised> ThisIsMemoryOptimiseds { get; set; } // ThisIsMemoryOptimised
         DbSet<Ticket> Tickets { get; set; } // Ticket
         DbSet<TimestampNotNull> TimestampNotNulls { get; set; } // TimestampNotNull
@@ -527,7 +526,6 @@ namespace V10EfrpgTestDataAnnotations
         public DbSet<TblOrderErrorsAb> TblOrderErrorsAbs { get; set; } // tblOrderErrorsAB_
         public DbSet<TblOrderLine> TblOrderLines { get; set; } // tblOrderLines
         public DbSet<TemporalDepartment> TemporalDepartments { get; set; } // TemporalDepartment
-        public DbSet<TemporalDepartmentHistory> TemporalDepartmentHistories { get; set; } // TemporalDepartmentHistory
         public DbSet<ThisIsMemoryOptimised> ThisIsMemoryOptimiseds { get; set; } // ThisIsMemoryOptimised
         public DbSet<Ticket> Tickets { get; set; } // Ticket
         public DbSet<TimestampNotNull> TimestampNotNulls { get; set; } // TimestampNotNull
@@ -676,7 +674,6 @@ namespace V10EfrpgTestDataAnnotations
             modelBuilder.ApplyConfiguration(new TblOrderErrorsAbConfiguration());
             modelBuilder.ApplyConfiguration(new TblOrderLineConfiguration());
             modelBuilder.ApplyConfiguration(new TemporalDepartmentConfiguration());
-            modelBuilder.ApplyConfiguration(new TemporalDepartmentHistoryConfiguration());
             modelBuilder.ApplyConfiguration(new ThisIsMemoryOptimisedConfiguration());
             modelBuilder.ApplyConfiguration(new TicketConfiguration());
             modelBuilder.ApplyConfiguration(new TimestampNotNullConfiguration());
@@ -2631,7 +2628,6 @@ namespace V10EfrpgTestDataAnnotations
         public DbSet<TblOrderErrorsAb> TblOrderErrorsAbs { get; set; } = null!; // tblOrderErrorsAB_
         public DbSet<TblOrderLine> TblOrderLines { get; set; } = null!; // tblOrderLines
         public DbSet<TemporalDepartment> TemporalDepartments { get; set; } = null!; // TemporalDepartment
-        public DbSet<TemporalDepartmentHistory> TemporalDepartmentHistories { get; set; } = null!; // TemporalDepartmentHistory
         public DbSet<ThisIsMemoryOptimised> ThisIsMemoryOptimiseds { get; set; } = null!; // ThisIsMemoryOptimised
         public DbSet<Ticket> Tickets { get; set; } = null!; // Ticket
         public DbSet<TimestampNotNull> TimestampNotNulls { get; set; } = null!; // TimestampNotNull
@@ -2756,7 +2752,6 @@ namespace V10EfrpgTestDataAnnotations
             TblOrderErrorsAbs = new FakeDbSet<TblOrderErrorsAb>("Id");
             TblOrderLines = new FakeDbSet<TblOrderLine>("Id");
             TemporalDepartments = new FakeDbSet<TemporalDepartment>("DeptId");
-            TemporalDepartmentHistories = new FakeDbSet<TemporalDepartmentHistory>("DeptId", "DeptName", "SysStartTime", "SysEndTime");
             ThisIsMemoryOptimiseds = new FakeDbSet<ThisIsMemoryOptimised>("Id");
             Tickets = new FakeDbSet<Ticket>("Id");
             TimestampNotNulls = new FakeDbSet<TimestampNotNull>("Id");
@@ -6511,28 +6506,6 @@ namespace V10EfrpgTestDataAnnotations
         public string DeptName { get; set; } // DeptName (length: 50)
         public int? ManagerId { get; set; } // ManagerID
         public int? ParentDeptId { get; set; } // ParentDeptID
-        public DateTime SysStartTime { get; set; } // SysStartTime
-        public DateTime SysEndTime { get; set; } // SysEndTime
-    }
-
-    // TemporalDepartmentHistory
-    [Table("TemporalDepartmentHistory", Schema = "dbo")]
-    public class TemporalDepartmentHistory
-    {
-        [DatabaseGenerated(DatabaseGeneratedOption.None)]
-        public int DeptId { get; set; } // DeptID (Primary key)
-
-        [DatabaseGenerated(DatabaseGeneratedOption.None)]
-        [Unicode(false)]
-        public string DeptName { get; set; } // DeptName (Primary key) (length: 50)
-        public int? ManagerId { get; set; } // ManagerID
-        public int? ParentDeptId { get; set; } // ParentDeptID
-
-        [DatabaseGenerated(DatabaseGeneratedOption.None)]
-        public DateTime SysStartTime { get; set; } // SysStartTime (Primary key)
-
-        [DatabaseGenerated(DatabaseGeneratedOption.None)]
-        public DateTime SysEndTime { get; set; } // SysEndTime (Primary key)
     }
 
     // The table 'Test' is not usable by entity framework because it
@@ -8277,32 +8250,18 @@ namespace V10EfrpgTestDataAnnotations
     {
         public void Configure(EntityTypeBuilder<TemporalDepartment> builder)
         {
+            builder.ToTable(tb => tb.IsTemporal(ttb =>
+            {
+                ttb.UseHistoryTable("TemporalDepartmentHistory", "dbo");
+                ttb.HasPeriodStart("SysStartTime").HasColumnName("SysStartTime").HasPrecision(7);
+                ttb.HasPeriodEnd("SysEndTime").HasColumnName("SysEndTime").HasPrecision(7);
+            }));
             builder.HasKey(x => x.DeptId).HasName("PK__Temporal__0148818EB27A7514").IsClustered();
 
             builder.Property(x => x.DeptId).HasColumnName(@"DeptID").HasColumnType("int");
             builder.Property(x => x.DeptName).HasColumnName(@"DeptName").HasColumnType("varchar(50)");
             builder.Property(x => x.ManagerId).HasColumnName(@"ManagerID").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.ParentDeptId).HasColumnName(@"ParentDeptID").HasColumnType("int").IsRequired(false);
-            builder.Property(x => x.SysStartTime).HasColumnName(@"SysStartTime").HasColumnType("datetime2").ValueGeneratedOnAdd();
-            builder.Property(x => x.SysEndTime).HasColumnName(@"SysEndTime").HasColumnType("datetime2").ValueGeneratedOnAdd();
-        }
-    }
-
-    // TemporalDepartmentHistory
-    public class TemporalDepartmentHistoryConfiguration : IEntityTypeConfiguration<TemporalDepartmentHistory>
-    {
-        public void Configure(EntityTypeBuilder<TemporalDepartmentHistory> builder)
-        {
-            builder.HasKey(x => new { x.DeptId, x.DeptName, x.SysStartTime, x.SysEndTime });
-
-            builder.Property(x => x.DeptId).HasColumnName(@"DeptID").HasColumnType("int");
-            builder.Property(x => x.DeptName).HasColumnName(@"DeptName").HasColumnType("varchar(50)");
-            builder.Property(x => x.ManagerId).HasColumnName(@"ManagerID").HasColumnType("int").IsRequired(false);
-            builder.Property(x => x.ParentDeptId).HasColumnName(@"ParentDeptID").HasColumnType("int").IsRequired(false);
-            builder.Property(x => x.SysStartTime).HasColumnName(@"SysStartTime").HasColumnType("datetime2");
-            builder.Property(x => x.SysEndTime).HasColumnName(@"SysEndTime").HasColumnType("datetime2");
-
-            builder.HasIndex(x => new { x.SysEndTime, x.SysStartTime }).HasDatabaseName("ix_TemporalDepartmentHistory");
         }
     }
 

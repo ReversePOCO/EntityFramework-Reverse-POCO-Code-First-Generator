@@ -15,14 +15,18 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
         public void Configure(EntityTypeBuilder<TemporalDepartment> builder)
         {
             builder.ToTable("TemporalDepartment", "dbo");
+            builder.ToTable(tb => tb.IsTemporal(ttb =>
+            {
+                ttb.UseHistoryTable("TemporalDepartmentHistory", "dbo");
+                ttb.HasPeriodStart("SysStartTime").HasColumnName("SysStartTime").HasPrecision(7);
+                ttb.HasPeriodEnd("SysEndTime").HasColumnName("SysEndTime").HasPrecision(7);
+            }));
             builder.HasKey(x => x.DeptId).HasName("PK__Temporal__0148818EB27A7514").IsClustered();
 
             builder.Property(x => x.DeptId).HasColumnName(@"DeptID").HasColumnType("int").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.DeptName).HasColumnName(@"DeptName").HasColumnType("varchar(50)").IsRequired().IsUnicode(false).HasMaxLength(50);
             builder.Property(x => x.ManagerId).HasColumnName(@"ManagerID").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.ParentDeptId).HasColumnName(@"ParentDeptID").HasColumnType("int").IsRequired(false);
-            builder.Property(x => x.SysStartTime).HasColumnName(@"SysStartTime").HasColumnType("datetime2").IsRequired().ValueGeneratedOnAdd();
-            builder.Property(x => x.SysEndTime).HasColumnName(@"SysEndTime").HasColumnType("datetime2").IsRequired().ValueGeneratedOnAdd();
         }
     }
 

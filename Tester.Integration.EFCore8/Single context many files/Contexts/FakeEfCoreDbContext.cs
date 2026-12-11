@@ -126,7 +126,6 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         public DbSet<TblOrderErrorsAb> TblOrderErrorsAbs { get; set; } = null!; // tblOrderErrorsAB_
         public DbSet<TblOrderLine> TblOrderLines { get; set; } = null!; // tblOrderLines
         public DbSet<TemporalDepartment> TemporalDepartments { get; set; } = null!; // TemporalDepartment
-        public DbSet<TemporalDepartmentHistory> TemporalDepartmentHistories { get; set; } = null!; // TemporalDepartmentHistory
         public DbSet<ThisIsMemoryOptimised> ThisIsMemoryOptimiseds { get; set; } = null!; // ThisIsMemoryOptimised
         public DbSet<Ticket> Tickets { get; set; } = null!; // Ticket
         public DbSet<TimestampNotNull> TimestampNotNulls { get; set; } = null!; // TimestampNotNull
@@ -252,7 +251,6 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             TblOrderErrorsAbs = new FakeDbSet<TblOrderErrorsAb>("Id");
             TblOrderLines = new FakeDbSet<TblOrderLine>("Id");
             TemporalDepartments = new FakeDbSet<TemporalDepartment>("DeptId");
-            TemporalDepartmentHistories = new FakeDbSet<TemporalDepartmentHistory>("DeptId", "DeptName", "SysStartTime", "SysEndTime");
             ThisIsMemoryOptimiseds = new FakeDbSet<ThisIsMemoryOptimised>("Id");
             Tickets = new FakeDbSet<Ticket>("Id");
             TimestampNotNulls = new FakeDbSet<TimestampNotNull>("Id");

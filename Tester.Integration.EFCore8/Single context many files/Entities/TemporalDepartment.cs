@@ -18,8 +18,6 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Entities
         public string DeptName { get; set; } // DeptName (length: 50)
         public int? ManagerId { get; set; } // ManagerID
         public int? ParentDeptId { get; set; } // ParentDeptID
-        public DateTime SysStartTime { get; set; } // SysStartTime
-        public DateTime SysEndTime { get; set; } // SysEndTime
     }
 
 }
