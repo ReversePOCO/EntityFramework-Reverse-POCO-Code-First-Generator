@@ -43,6 +43,7 @@ namespace Generator.Tests.Integration
             Settings.TrimCharFields = false;
             Settings.GenerateSeparateFiles = false;
             Settings.MergeMultipleStoredProcModelsIfAllSame = true;
+            Settings.UseTemporalTables = true;
 
             Settings.AddOwnedEntityMappings = delegate (List<OwnedEntityMapping> mappings)
             {

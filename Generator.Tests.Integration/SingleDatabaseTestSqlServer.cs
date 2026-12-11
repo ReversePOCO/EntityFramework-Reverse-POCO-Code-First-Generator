@@ -166,6 +166,31 @@ namespace Generator.Tests.Integration
 
         [Test]
         [NonParallelizable]
+        [TestCase(TemplateType.EfCore8, ".V9TemporalNotMapped")]
+        public void TemporalTablesNotMapped(TemplateType templateType, string singleDbContextSubNamespace)
+        {
+            // Arrange - with UseTemporalTables off, TemporalDepartment gets no IsTemporal() mapping, keeps its period
+            // columns as properties, and TemporalDepartmentHistory is generated as an ordinary entity.
+            SetupSqlServer("EfrpgTest", "MyDbContext", "EfrpgTestDbContext", templateType);
+            Settings.GenerateSeparateFiles = false;
+            Settings.UseMappingTables = false;
+            Settings.AddUnitTestingDbContext = false;
+            Settings.UseTemporalTables = false;
+
+            FilterSettings.SchemaFilters.Add(new RegexIncludeFilter("dbo.*"));
+            FilterSettings.TableFilters.Add(new RegexIncludeFilter("^TemporalDepartment"));
+            FilterSettings.StoredProcedureFilters.Add(new RegexIncludeFilter("^$")); // exclude all stored procedures and functions
+
+            // Act
+            const string filename = "TemporalTablesNotMapped";
+            Run(filename, singleDbContextSubNamespace, null);
+
+            // Assert
+            CompareAgainstTestComparison(filename);
+        }
+
+        [Test]
+        [NonParallelizable]
         [TestCase(TemplateType.EfCore8, ".V9SpacedTvf",   false)]
         [TestCase(TemplateType.EfCore8, ".V9SpacedTvfDa", true)]
         public void SpacedColumnTableValuedFunction(TemplateType templateType, string singleDbContextSubNamespace, bool useDataAnnotations)
