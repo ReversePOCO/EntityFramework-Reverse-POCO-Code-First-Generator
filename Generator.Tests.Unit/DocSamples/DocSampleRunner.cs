@@ -251,7 +251,10 @@ namespace Generator.Tests.Unit.DocSamples
             Core,
 
             /// <summary>Adds many-to-many, a view, a stored procedure, rowversion and an extended property.</summary>
-            Extras
+            Extras,
+
+            /// <summary>A system-versioned temporal table and its history table.</summary>
+            Temporal
         }
 
         private static EfrpgResult LoadSchema(Schema schema)
@@ -266,7 +269,9 @@ namespace Generator.Tests.Unit.DocSamples
 
         public static string SchemaPath(Schema schema)
         {
-            var filename = schema == Schema.Extras ? "DocSampleExtrasSchema.xml" : "DocSampleSchema.xml";
+            var filename = schema == Schema.Extras   ? "DocSampleExtrasSchema.xml"
+                         : schema == Schema.Temporal ? "DocSampleTemporalSchema.xml"
+                         : "DocSampleSchema.xml";
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DocSamples", filename);
         }
 
@@ -339,6 +344,7 @@ namespace Generator.Tests.Unit.DocSamples
             Settings.UsePrivateSetterForComputedColumns     = true;
             Settings.IncludeGeneratorVersionInCode          = false;
             Settings.TrimCharFields                         = false;
+            Settings.UseTemporalTables                      = true;
             Settings.IncludeFieldNameConstants              = false;
             Settings.UsePropertiesForStoredProcResultSets   = false;
             Settings.MergeMultipleStoredProcModelsIfAllSame = true;

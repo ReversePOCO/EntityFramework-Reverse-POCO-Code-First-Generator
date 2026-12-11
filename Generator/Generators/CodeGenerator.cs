@@ -792,8 +792,8 @@ namespace Efrpg.Generators
 
             var data = new PocoConfigurationModel
             {
-                HasTemporalTable = Settings.SupportsTemporalTables() && table.Temporal != null,
-                TemporalMapping = Settings.SupportsTemporalTables() && table.Temporal != null
+                HasTemporalTable = Settings.MapTemporalTables() && table.Temporal != null,
+                TemporalMapping = Settings.MapTemporalTables() && table.Temporal != null
                     ? CreateTemporalTable(table)
                     : null,
                 UseHasNoKey = IsEfCore8Plus && table.IsView && !table.HasPrimaryKey,

@@ -104,6 +104,7 @@
     Settings.UsePrivateSetterForComputedColumns     = true; // If the columns is computed, use a private setter.
     Settings.IncludeGeneratorVersionInCode          = false; // If true, will include the version number of the generator in the generated code (Settings.ShowLicenseInfo must also be true).
     Settings.TrimCharFields                         = false; // EF Core option only. If true, will TrimEnd() 'char' fields when read from the database.
+    Settings.UseTemporalTables                      = true; // EF Core and SQL Server only. If true, system-versioned temporal tables are mapped with IsTemporal(): their period columns become shadow properties and their history tables are not generated. If false, both tables are generated as ordinary entities.
     Settings.IncludeFieldNameConstants              = false; // Will include public const string {{NameHumanCase}}Field = "{{NameHumanCase}}"; in the generated POCO class. It allows you to use a constant instead of magic strings.
     Settings.UsePropertiesForStoredProcResultSets   = false; // Stored procedure result set return models are rendered as fields (false) or properties (true).
     Settings.MergeMultipleStoredProcModelsIfAllSame = true; // Some stored procedures are reported as having multiple result sets when in fact there is only one. Set this to true to merge identical result sets.

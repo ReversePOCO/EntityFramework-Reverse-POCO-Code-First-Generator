@@ -280,6 +280,12 @@ namespace Generator.Tests.Unit.DocSamples
 
                 { "RowVersion/document", () => Extras(() => { }, "public class Document") },
 
+                // ---- Temporal schema ---------------------------------------------------------------------
+                { "UseTemporalTables/true",          () => Temporal(() => Settings.UseTemporalTables = true,  "class DepartmentConfiguration") },
+                { "UseTemporalTables/false",         () => Temporal(() => Settings.UseTemporalTables = false, "class DepartmentConfiguration") },
+                { "UseTemporalTables/outline-true",  () => Outline(DocSampleRunner.Generate(DocSampleRunner.Schema.Temporal, () => Settings.UseTemporalTables = true)) },
+                { "UseTemporalTables/outline-false", () => Outline(DocSampleRunner.Generate(DocSampleRunner.Schema.Temporal, () => Settings.UseTemporalTables = false)) },
+
                 // ---- Compared-with-the-Microsoft-scaffolder -------------------------------------------------
                 { "Comparison/stored-procedure-model",  () => Dedent(Extras(() => FilterSettings.IncludeStoredProcedures = true, "class GetStudentsByCourseReturnModel")) },
                 { "Comparison/interface",               () => InterfaceOutline() },
@@ -327,6 +333,14 @@ namespace Generator.Tests.Unit.DocSamples
         private static string Extras(Action configure, string marker)
         {
             return Section(DocSampleRunner.Generate(DocSampleRunner.Schema.Extras, configure), marker);
+        }
+
+        /// <summary>
+        ///     A named block generated from the Temporal schema.
+        /// </summary>
+        private static string Temporal(Action configure, string marker)
+        {
+            return Section(DocSampleRunner.Generate(DocSampleRunner.Schema.Temporal, configure), marker);
         }
 
         private static string Section(string generated, string marker)

@@ -23,6 +23,7 @@ namespace Generator.Tests.Unit
         private TemplateType _templateType;
         private DatabaseType _databaseType;
         private Elements _elementsToGenerate;
+        private bool _useTemporalTables;
 
         [SetUp]
         public void SetUp()
@@ -30,6 +31,7 @@ namespace Generator.Tests.Unit
             _templateType                 = Settings.TemplateType;
             _databaseType                 = Settings.DatabaseType;
             _elementsToGenerate           = Settings.ElementsToGenerate;
+            _useTemporalTables            = Settings.UseTemporalTables;
 
             Settings.TemplateType       = TemplateType.EfCore8;
             Settings.DatabaseType       = DatabaseType.SqlServer;
@@ -47,6 +49,7 @@ namespace Generator.Tests.Unit
             Settings.TemplateType                 = _templateType;
             Settings.DatabaseType                 = _databaseType;
             Settings.ElementsToGenerate           = _elementsToGenerate;
+            Settings.UseTemporalTables            = _useTemporalTables;
         }
 
         [Test]
@@ -128,6 +131,19 @@ namespace Generator.Tests.Unit
 
             Assert.That(filter.Tables.Select(t => t.DbName), Is.EquivalentTo(new[] { "TemporalDepartment", "TemporalDepartmentHistory" }));
             StringAssert.DoesNotContain("IsTemporal", context);
+            StringAssert.Contains("SysStartTime", poco);
+            StringAssert.Contains("SysEndTime", poco);
+        }
+
+        [Test]
+        public void UseTemporalTablesOff_TemporalTableIsNotMappedAndHistoryTableIsGenerated()
+        {
+            Settings.UseTemporalTables = false;
+
+            var (filter, context, poco, configuration) = Generate();
+
+            Assert.That(filter.Tables.Select(t => t.DbName), Is.EquivalentTo(new[] { "TemporalDepartment", "TemporalDepartmentHistory" }));
+            StringAssert.DoesNotContain("IsTemporal", configuration);
             StringAssert.Contains("SysStartTime", poco);
             StringAssert.Contains("SysEndTime", poco);
         }

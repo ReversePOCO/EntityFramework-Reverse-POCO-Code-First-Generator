@@ -102,6 +102,7 @@
   "UsePropertyInitialisers": "Settings.UsePropertyInitialisers",
   "UseRegions": "Settings.UseRegions",
   "UseResharper": "Settings.UseResharper",
+  "UseTemporalTables": "Settings.UseTemporalTables",
   "ViewProcessing": "Settings.ViewProcessing",
   "WriteInsideClassBody": "Settings.WriteInsideClassBody"
 }

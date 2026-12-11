@@ -1,0 +1,60 @@
+<!--
+    The schema the Settings.UseTemporalTables wiki examples are generated from.
+
+    A hand-written efrpg payload, like DocSampleSchema.xml, and kept apart from it because neither of the other
+    two fixtures has a system-versioned table and adding one would change samples that have nothing to do
+    with temporal tables. The rows are shaped exactly as efrpg 1.4.1 reports dbo.TemporalDepartment in the
+    EfrpgTest database, with the names made readable.
+
+    The equivalent SQL Server DDL, which is what the wiki page shows the reader, is in
+    DocSampleTemporalSchema.sql. Keep the two in step.
+
+    What each part is here to exercise:
+      dbo.Department         a system-versioned table: its period columns are GENERATED ALWAYS AS ROW START
+                             and ROW END, reported as generatedAlwaysType 1 and 2
+      dbo.DepartmentHistory  its history table: no primary key, and the period columns are ordinary
+-->
+<EfrpgResult schemaVersion="4"
+             toolVersion="1.4.1"
+             defaultSchema="dbo"
+             databaseDetails=""
+             includeSchema="true"
+             canReadStoredProcedures="true"
+             hasIdentityColumnSupport="true"
+             doNotSpecifySizeForMaxLength="false">
+
+  <!-- Licensed, so no sample depends on whether the machine running the tests has a ReversePOCO.txt. -->
+  <Licence status="Valid" file="" registeredTo="" company="" licenceType="Commercial" numLicences="1" validUntil="31 DEC 9999" />
+
+  <Tables>
+    <!-- dbo.Department -->
+    <Row schemaName="dbo" tableName="Department" isView="false" isSynonym="false" ordinal="1" columnName="DepartmentId" typeName="int"       isNullable="false" maxLength="0"  precision="10" scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="true"  primaryKeyOrdinal="1" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="Department" isView="false" isSynonym="false" ordinal="2" columnName="Name"         typeName="nvarchar"  isNullable="false" maxLength="50" precision="0"  scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="Department" isView="false" isSynonym="false" ordinal="3" columnName="ValidFrom"    typeName="datetime2" isNullable="false" maxLength="0"  precision="0"  scale="0" dateTimePrecision="7" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="1" isStoreGenerated="true"  primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="Department" isView="false" isSynonym="false" ordinal="4" columnName="ValidTo"      typeName="datetime2" isNullable="false" maxLength="0"  precision="0"  scale="0" dateTimePrecision="7" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="2" isStoreGenerated="true"  primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+
+    <!-- dbo.DepartmentHistory - written by SQL Server, never by the application -->
+    <Row schemaName="dbo" tableName="DepartmentHistory" isView="false" isSynonym="false" ordinal="1" columnName="DepartmentId" typeName="int"       isNullable="false" maxLength="0"  precision="10" scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="DepartmentHistory" isView="false" isSynonym="false" ordinal="2" columnName="Name"         typeName="nvarchar"  isNullable="false" maxLength="50" precision="0"  scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="DepartmentHistory" isView="false" isSynonym="false" ordinal="3" columnName="ValidFrom"    typeName="datetime2" isNullable="false" maxLength="0"  precision="0"  scale="0" dateTimePrecision="7" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="DepartmentHistory" isView="false" isSynonym="false" ordinal="4" columnName="ValidTo"      typeName="datetime2" isNullable="false" maxLength="0"  precision="0"  scale="0" dateTimePrecision="7" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+  </Tables>
+
+  <ForeignKeys />
+
+  <Indexes>
+    <Row schema="dbo" tableName="Department" indexName="PK_Department" keyOrdinal="1" columnName="DepartmentId" columnCount="1" isUnique="true" isPrimaryKey="true" isUniqueConstraint="false" isClustered="true" filterDefinition="" includedColumns="" />
+  </Indexes>
+
+  <ExtendedProperties />
+  <Sequences />
+  <Triggers />
+  <MemoryOptimisedTables />
+
+  <TemporalTables>
+    <Row schemaName="dbo" tableName="Department" historySchemaName="dbo" historyTableName="DepartmentHistory" periodStartColumn="ValidFrom" periodEndColumn="ValidTo" />
+  </TemporalTables>
+
+  <StoredProcedures />
+  <Errors />
+</EfrpgResult>

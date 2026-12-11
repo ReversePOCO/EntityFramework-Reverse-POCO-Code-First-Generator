@@ -106,6 +106,7 @@ M = {
 
  # Mapping
  "GenerateHasDefaultValueSql":("Settings.GenerateHasDefaultValueSql","**EF Core.** Defaults in the EF model, not just the POCO"),
+ "UseTemporalTables":("Settings.UseTemporalTables","**EF Core, SQL Server.** Map system-versioned tables with IsTemporal()"),
  "ColumnIdentity":("Settings.ColumnIdentity","The fluent call after ValueGeneratedOnAdd()"),
  "HiLoSequences":("Settings.ColumnIdentity#settingshilosequences","Client-side id blocks from a database sequence"),
 

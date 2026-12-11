@@ -734,6 +734,19 @@
       "runtimeOnly": false
     },
     {
+      "name": "UseTemporalTables",
+      "wikiPage": "Settings.UseTemporalTables",
+      "type": "bool",
+      "kind": "bool",
+      "section": "Other settings",
+      "help": "EF Core and SQL Server only. If true, system-versioned temporal tables are mapped with IsTemporal(): their period columns become shadow properties and their history tables are not generated. If false, both tables are generated as ordinary entities.",
+      "defaultValue": "true",
+      "inDatabaseTt": true,
+      "commentedOut": false,
+      "multiLine": false,
+      "runtimeOnly": false
+    },
+    {
       "name": "IncludeFieldNameConstants",
       "wikiPage": "Settings.IncludeFieldNameConstants",
       "type": "bool",

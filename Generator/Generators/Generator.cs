@@ -479,7 +479,7 @@ namespace Efrpg.Generators
                     AddTriggersToFilters(_result.Triggers);
                 }
 
-                if (Settings.SupportsTemporalTables())
+                if (Settings.MapTemporalTables())
                     AddTemporalTablesToFilters(_result.TemporalTables);
 
                 SetupEntityAndConfig(); // Must be done last
@@ -885,7 +885,7 @@ namespace Efrpg.Generators
         private HashSet<TemporalHistoryTableIdentifier> TemporalHistoryTablesToExclude()
         {
             var result = new HashSet<TemporalHistoryTableIdentifier>();
-            if (!Settings.SupportsTemporalTables() || _result == null || _result.TemporalTables == null)
+            if (!Settings.MapTemporalTables() || _result == null || _result.TemporalTables == null)
                 return result;
 
             foreach (var temporal in _result.TemporalTables)
