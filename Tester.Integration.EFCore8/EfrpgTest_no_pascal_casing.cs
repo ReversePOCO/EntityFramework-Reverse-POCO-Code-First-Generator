@@ -4715,7 +4715,7 @@ namespace V8_Efrpg_Test
             builder.Property(x => x.id).HasColumnName(@"id").HasColumnType("bigint").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
             builder.Property(x => x.num).HasColumnName(@"num").HasColumnType("bigint").IsRequired();
 
-            builder.HasIndex(x => new { x.id, x.num }, "U_Burak2").IsUnique();
+            builder.HasAlternateKey(x => new { x.id, x.num }).HasName("U_Burak2");
         }
     }
 
@@ -4849,7 +4849,7 @@ namespace V8_Efrpg_Test
             builder.Property(x => x.DateCreated).HasColumnName(@"DateCreated").HasColumnType("datetime").IsRequired();
             builder.Property(x => x.DateChanged).HasColumnName(@"DateChanged").HasColumnType("datetime").IsRequired(false);
 
-            builder.HasIndex(x => x.Code, "UK_CODE_PARAM_MeetingTopicDetailSource").IsUnique();
+            builder.HasAlternateKey(x => x.Code).HasName("UK_CODE_PARAM_MeetingTopicDetailSource");
         }
     }
 
@@ -5261,7 +5261,7 @@ namespace V8_Efrpg_Test
             builder.Property(x => x.null_value).HasColumnName(@"null_value").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.not_null_value).HasColumnName(@"not_null_value").HasColumnType("int").IsRequired();
 
-            builder.HasIndex(x => x.not_null_value, "UQ_ForeignKeyIsNotEnforced_not_null_value").IsUnique();
+            builder.HasAlternateKey(x => x.not_null_value).HasName("UQ_ForeignKeyIsNotEnforced_not_null_value");
             builder.HasIndex(x => x.null_value, "UQ_ForeignKeyIsNotEnforced_null_value").IsUnique();
         }
     }
@@ -5320,7 +5320,7 @@ namespace V8_Efrpg_Test
             builder.Property(x => x.CC).HasColumnName(@"CC").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.DD).HasColumnName(@"DD").HasColumnType("int").IsRequired(false);
 
-            builder.HasIndex(x => new { x.AA, x.BB }, "UQ_HasPrincipalKeyTestParent_AB").IsUnique();
+            builder.HasAlternateKey(x => new { x.AA, x.BB }).HasName("UQ_HasPrincipalKeyTestParent_AB");
             builder.HasIndex(x => new { x.AA, x.CC }, "UQ_HasPrincipalKeyTestParent_AC").IsUnique();
             builder.HasIndex(x => new { x.CC, x.DD }, "UQ_HasPrincipalKeyTestParent_CD").IsUnique();
         }

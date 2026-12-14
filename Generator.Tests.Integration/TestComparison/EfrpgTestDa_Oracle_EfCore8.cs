@@ -2949,7 +2949,7 @@ namespace Efrpg.Oracle
             builder.Property(x => x.AltKey).HasColumnName(@"ALT_KEY").HasColumnType("number(10)");
             builder.Property(x => x.Name).HasColumnName(@"NAME").HasColumnType("varchar2(50)");
 
-            builder.HasIndex(x => x.AltKey, "UQ_PARENT_COMPOSITE_ALT").IsUnique();
+            builder.HasAlternateKey(x => x.AltKey).HasName("UQ_PARENT_COMPOSITE_ALT");
         }
     }
 

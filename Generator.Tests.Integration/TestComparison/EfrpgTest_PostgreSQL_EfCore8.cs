@@ -2725,7 +2725,7 @@ namespace Efrpg.PostgreSQL
             builder.Property(x => x.AltKey).HasColumnName(@"alt_key").HasColumnType("integer").IsRequired();
             builder.Property(x => x.Name).HasColumnName(@"name").HasColumnType("character varying(50)").IsRequired().HasMaxLength(50);
 
-            builder.HasIndex(x => x.AltKey, "uq_parent_composite_alt_key").IsUnique();
+            builder.HasAlternateKey(x => x.AltKey).HasName("uq_parent_composite_alt_key");
         }
     }
 

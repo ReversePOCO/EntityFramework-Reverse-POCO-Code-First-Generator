@@ -21,7 +21,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
             builder.Property(x => x.NullValue).HasColumnName(@"null_value").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.NotNullValue).HasColumnName(@"not_null_value").HasColumnType("int").IsRequired();
 
-            builder.HasIndex(x => x.NotNullValue, "UQ_ForeignKeyIsNotEnforced_not_null_value").IsUnique();
+            builder.HasAlternateKey(x => x.NotNullValue).HasName("UQ_ForeignKeyIsNotEnforced_not_null_value");
             builder.HasIndex(x => x.NullValue, "UQ_ForeignKeyIsNotEnforced_null_value").IsUnique();
         }
     }

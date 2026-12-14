@@ -515,6 +515,13 @@ namespace Efrpg.Generators
             return rawIndexes.Where(x => !incomplete.Contains(Tuple.Create(x.Schema, x.TableName, x.IndexName))).ToList();
         }
 
+        // A filtered (partial) unique index is unique only over the rows its filter keeps, so it cannot identify a row,
+        // make a relationship one-to-one, or be the target of a foreign key.
+        protected static bool IsFiltered(RawIndex index)
+        {
+            return !string.IsNullOrWhiteSpace(index.FilterDefinition);
+        }
+
         public static void IdentifyUniqueForeignKeys(List<RawIndex> rawIndexes, List<RawForeignKey> rawForeignKeys)
         {
             if (rawIndexes == null || rawForeignKeys == null || !rawIndexes.Any() || !rawForeignKeys.Any())
@@ -725,7 +732,7 @@ namespace Efrpg.Generators
 
                         col.IsPrimaryKey = col.IsPrimaryKey || index.IsPrimaryKey;
                         col.IsUniqueConstraint = col.IsUniqueConstraint || (index.IsUniqueConstraint && index.ColumnCount == 1);
-                        col.IsUnique = col.IsUnique || (index.IsUnique && index.ColumnCount == 1);
+                        col.IsUnique = col.IsUnique || (index.IsUnique && index.ColumnCount == 1 && !IsFiltered(index));
                     }
 
                     // Check if table has any primary keys
@@ -734,7 +741,7 @@ namespace Efrpg.Generators
 
                     // Find unique indexes for table
                     var uniqueIndexKeys = t.Indexes
-                        .Where(x => x.IsUnique || x.IsPrimaryKey || x.IsUniqueConstraint)
+                        .Where(x => (x.IsUnique || x.IsPrimaryKey || x.IsUniqueConstraint) && !IsFiltered(x))
                         .OrderBy(o => o.ColumnCount)
                         .ThenBy(o => o.KeyOrdinal);
 
@@ -1599,6 +1606,13 @@ namespace Efrpg.Generators
                 var pkCols2 = pkCols.Select(c => c.Column).ToList();
 
                 var rel = GetRelationship(relationship, fkCols2, pkCols2, pkPropName, fkPropName, manyToManyMapping, mapKey, foreignKey.CascadeOnDelete, foreignKey.IncludeReverseNavigation, foreignKey.IsNotEnforced, foreignKey.ConstraintName, pkTableHumanCase, fkTable.NameHumanCaseWithSuffix(), primaryKeyColumns, fkHasUniqueConstraint);
+                if (!string.IsNullOrEmpty(rel) && !allPkColsArePrimaryKeys)
+                {
+                    var alternateKeyIndexName = UniqueIndexOnExactly(pkTable, pkCols2);
+                    if (alternateKeyIndexName != null)
+                        pkTable.AlternateKeyIndexNames.Add(alternateKeyIndexName);
+                }
+
                 var com = Settings.IncludeComments != CommentsStyle.None && string.IsNullOrEmpty(GetForeignKeyConstraintName("x")) ? " // " + foreignKey.ConstraintName : string.Empty;
                 firstFkCol.Column.ConfigFk.Add(string.Format("{0};{1}", rel, com));
 
@@ -1694,11 +1708,30 @@ namespace Efrpg.Generators
             return Relationship.ManyToOne;
         }
 
+        // The name of the unfiltered unique index or constraint whose key columns are exactly these, preferring a constraint.
+        private static string UniqueIndexOnExactly(Table table, IList<Column> columns)
+        {
+            if (table.Indexes == null)
+                return null;
+
+            var wanted = new HashSet<string>(columns.Select(c => c.DbName), StringComparer.InvariantCultureIgnoreCase);
+
+            return table.Indexes
+                .Where(i => !i.IsPrimaryKey)
+                .GroupBy(i => i.IndexName)
+                .Where(g => g.All(i => (i.IsUnique || i.IsUniqueConstraint) && !IsFiltered(i)))
+                .Where(g => wanted.SetEquals(g.Select(i => i.ColumnName)) && g.Count() == wanted.Count)
+                .OrderByDescending(g => g.All(i => i.IsUniqueConstraint))
+                .ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key)
+                .FirstOrDefault();
+        }
+
         private static bool AreExactlyAUniqueIndex(List<Column> columns)
         {
             return columns
                 .SelectMany(c => c.Indexes
-                    .Where(i => (i.IsUnique || i.IsUniqueConstraint) && i.ColumnCount == columns.Count)
+                    .Where(i => (i.IsUnique || i.IsUniqueConstraint) && i.ColumnCount == columns.Count && !IsFiltered(i))
                     .Select(i => new { i.IndexName, Column = c }))
                 .GroupBy(x => x.IndexName)
                 .Any(g => g.Select(x => x.Column).Distinct().Count() == columns.Count);

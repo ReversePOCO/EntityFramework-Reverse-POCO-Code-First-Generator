@@ -2583,7 +2583,7 @@ namespace Efrpg.MySql
 
             builder.HasIndex(x => new { x.ParentKeyOne, x.ParentKeyTwo }, "FK_ChildComposite_Parent");
             builder.HasIndex(x => x.Note, "IX_ChildComposite_Note");
-            builder.HasIndex(x => x.UniqueCode, "UQ_ChildComposite_UniqueCode").IsUnique();
+            builder.HasAlternateKey(x => x.UniqueCode).HasName("UQ_ChildComposite_UniqueCode");
         }
     }
 

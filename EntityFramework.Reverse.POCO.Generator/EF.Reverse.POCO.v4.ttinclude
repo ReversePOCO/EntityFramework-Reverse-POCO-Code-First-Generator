@@ -4821,6 +4821,13 @@
             return rawIndexes.Where(x => !incomplete.Contains(Tuple.Create(x.Schema, x.TableName, x.IndexName))).ToList();
         }
 
+        // A filtered (partial) unique index is unique only over the rows its filter keeps, so it cannot identify a row,
+        // make a relationship one-to-one, or be the target of a foreign key.
+        protected static bool IsFiltered(RawIndex index)
+        {
+            return !string.IsNullOrWhiteSpace(index.FilterDefinition);
+        }
+
         public static void IdentifyUniqueForeignKeys(List<RawIndex> rawIndexes, List<RawForeignKey> rawForeignKeys)
         {
             if (rawIndexes == null || rawForeignKeys == null || !rawIndexes.Any() || !rawForeignKeys.Any())
@@ -5031,7 +5038,7 @@
 
                         col.IsPrimaryKey = col.IsPrimaryKey || index.IsPrimaryKey;
                         col.IsUniqueConstraint = col.IsUniqueConstraint || (index.IsUniqueConstraint && index.ColumnCount == 1);
-                        col.IsUnique = col.IsUnique || (index.IsUnique && index.ColumnCount == 1);
+                        col.IsUnique = col.IsUnique || (index.IsUnique && index.ColumnCount == 1 && !IsFiltered(index));
                     }
 
                     // Check if table has any primary keys
@@ -5040,7 +5047,7 @@
 
                     // Find unique indexes for table
                     var uniqueIndexKeys = t.Indexes
-                        .Where(x => x.IsUnique || x.IsPrimaryKey || x.IsUniqueConstraint)
+                        .Where(x => (x.IsUnique || x.IsPrimaryKey || x.IsUniqueConstraint) && !IsFiltered(x))
                         .OrderBy(o => o.ColumnCount)
                         .ThenBy(o => o.KeyOrdinal);
 
@@ -5905,6 +5912,13 @@
                 var pkCols2 = pkCols.Select(c => c.Column).ToList();
 
                 var rel = GetRelationship(relationship, fkCols2, pkCols2, pkPropName, fkPropName, manyToManyMapping, mapKey, foreignKey.CascadeOnDelete, foreignKey.IncludeReverseNavigation, foreignKey.IsNotEnforced, foreignKey.ConstraintName, pkTableHumanCase, fkTable.NameHumanCaseWithSuffix(), primaryKeyColumns, fkHasUniqueConstraint);
+                if (!string.IsNullOrEmpty(rel) && !allPkColsArePrimaryKeys)
+                {
+                    var alternateKeyIndexName = UniqueIndexOnExactly(pkTable, pkCols2);
+                    if (alternateKeyIndexName != null)
+                        pkTable.AlternateKeyIndexNames.Add(alternateKeyIndexName);
+                }
+
                 var com = Settings.IncludeComments != CommentsStyle.None && string.IsNullOrEmpty(GetForeignKeyConstraintName("x")) ? " // " + foreignKey.ConstraintName : string.Empty;
                 firstFkCol.Column.ConfigFk.Add(string.Format("{0};{1}", rel, com));
 
@@ -6000,11 +6014,30 @@
             return Relationship.ManyToOne;
         }
 
+        // The name of the unfiltered unique index or constraint whose key columns are exactly these, preferring a constraint.
+        private static string UniqueIndexOnExactly(Table table, IList<Column> columns)
+        {
+            if (table.Indexes == null)
+                return null;
+
+            var wanted = new HashSet<string>(columns.Select(c => c.DbName), StringComparer.InvariantCultureIgnoreCase);
+
+            return table.Indexes
+                .Where(i => !i.IsPrimaryKey)
+                .GroupBy(i => i.IndexName)
+                .Where(g => g.All(i => (i.IsUnique || i.IsUniqueConstraint) && !IsFiltered(i)))
+                .Where(g => wanted.SetEquals(g.Select(i => i.ColumnName)) && g.Count() == wanted.Count)
+                .OrderByDescending(g => g.All(i => i.IsUniqueConstraint))
+                .ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key)
+                .FirstOrDefault();
+        }
+
         private static bool AreExactlyAUniqueIndex(List<Column> columns)
         {
             return columns
                 .SelectMany(c => c.Indexes
-                    .Where(i => (i.IsUnique || i.IsUniqueConstraint) && i.ColumnCount == columns.Count)
+                    .Where(i => (i.IsUnique || i.IsUniqueConstraint) && i.ColumnCount == columns.Count && !IsFiltered(i))
                     .Select(i => new { i.IndexName, Column = c }))
                 .GroupBy(x => x.IndexName)
                 .Any(g => g.Select(x => x.Column).Distinct().Count() == columns.Count);
@@ -7052,10 +7085,14 @@
                     .ThenBy(x => x.ColumnName)
                     .ToList();
 
+                // A unique index a foreign key references is the alternate key HasPrincipalKey creates. Naming it here gives it
+                // the database's name instead of AK_..., and it replaces the unique index rather than sitting beside it.
+                var isAlternateKey = t.AlternateKeyIndexNames != null && t.AlternateKeyIndexNames.Contains(indexName);
+
                 var sb = new StringBuilder(255);
                 var ok = true;
                 var count = 0;
-                sb.Append("builder.HasIndex(x => ");
+                sb.Append(isAlternateKey ? "builder.HasAlternateKey(x => " : "builder.HasIndex(x => ");
                 if (indexesForName.Count > 1)
                     sb.Append("new { ");
 
@@ -7081,6 +7118,13 @@
 
                 if (indexesForName.Count > 1)
                     sb.Append(" }");
+
+                if (isAlternateKey)
+                {
+                    sb.AppendFormat(").HasName(\"{0}\");", indexName);
+                    indexes.Add(sb.ToString());
+                    continue;
+                }
 
                 // The name goes in HasIndex itself. HasIndex(x => x.A) returns the one unnamed index on A every time, so a
                 // second index on the same columns would rename the first rather than add another.
@@ -15483,6 +15527,7 @@ and limitations under the License.
         public List<string> MappingConfiguration;
         public List<string> ReverseNavigationCtor;
         public List<RawIndex> Indexes;
+        public HashSet<string> AlternateKeyIndexNames; // Unique indexes a foreign key references through HasPrincipalKey
         public List<string> Attributes = new List<string>(); // List of attributes to add to this table
         public List<string> AdditionalNamespaces = new List<string>(); // Namespaces required by JSON column mappings on this table
         public List<OwnedEntity> OwnedEntities = new List<OwnedEntity>(); // Owned entity groups defined via OwnedEntityMapping
@@ -15522,6 +15567,7 @@ and limitations under the License.
             MappingConfiguration = new List<string>();
             ReverseNavigationProperty = new List<PropertyAndComments>();
             ReverseNavigationCtor = new List<string>();
+            AlternateKeyIndexNames = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var col in Columns)
                 col.ResetNavigationProperties();

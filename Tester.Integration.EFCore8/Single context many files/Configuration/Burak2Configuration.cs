@@ -20,7 +20,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
             builder.Property(x => x.Id).HasColumnName(@"id").HasColumnType("bigint").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
             builder.Property(x => x.Num).HasColumnName(@"num").HasColumnType("bigint").IsRequired();
 
-            builder.HasIndex(x => new { x.Id, x.Num }, "U_Burak2").IsUnique();
+            builder.HasAlternateKey(x => new { x.Id, x.Num }).HasName("U_Burak2");
         }
     }
 

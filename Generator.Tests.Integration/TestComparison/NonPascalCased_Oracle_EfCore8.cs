@@ -2409,7 +2409,7 @@ namespace Efrpg.Oracle
             builder.Property(x => x.ALT_KEY).HasColumnName(@"ALT_KEY").HasColumnType("number(10)").IsRequired();
             builder.Property(x => x.NAME).HasColumnName(@"NAME").HasColumnType("varchar2(50)").IsRequired().HasMaxLength(50);
 
-            builder.HasIndex(x => x.ALT_KEY, "UQ_PARENT_COMPOSITE_ALT").IsUnique();
+            builder.HasAlternateKey(x => x.ALT_KEY).HasName("UQ_PARENT_COMPOSITE_ALT");
         }
     }
 

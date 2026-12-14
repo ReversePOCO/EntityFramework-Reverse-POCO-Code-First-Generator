@@ -37,6 +37,7 @@ namespace Efrpg
         public List<string> MappingConfiguration;
         public List<string> ReverseNavigationCtor;
         public List<RawIndex> Indexes;
+        public HashSet<string> AlternateKeyIndexNames; // Unique indexes a foreign key references through HasPrincipalKey
         public List<string> Attributes = new List<string>(); // List of attributes to add to this table
         public List<string> AdditionalNamespaces = new List<string>(); // Namespaces required by JSON column mappings on this table
         public List<OwnedEntity> OwnedEntities = new List<OwnedEntity>(); // Owned entity groups defined via OwnedEntityMapping
@@ -76,6 +77,7 @@ namespace Efrpg
             MappingConfiguration = new List<string>();
             ReverseNavigationProperty = new List<PropertyAndComments>();
             ReverseNavigationCtor = new List<string>();
+            AlternateKeyIndexNames = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var col in Columns)
                 col.ResetNavigationProperties();

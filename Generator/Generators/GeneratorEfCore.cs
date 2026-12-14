@@ -284,10 +284,14 @@ namespace Efrpg.Generators
                     .ThenBy(x => x.ColumnName)
                     .ToList();
 
+                // A unique index a foreign key references is the alternate key HasPrincipalKey creates. Naming it here gives it
+                // the database's name instead of AK_..., and it replaces the unique index rather than sitting beside it.
+                var isAlternateKey = t.AlternateKeyIndexNames != null && t.AlternateKeyIndexNames.Contains(indexName);
+
                 var sb = new StringBuilder(255);
                 var ok = true;
                 var count = 0;
-                sb.Append("builder.HasIndex(x => ");
+                sb.Append(isAlternateKey ? "builder.HasAlternateKey(x => " : "builder.HasIndex(x => ");
                 if (indexesForName.Count > 1)
                     sb.Append("new { ");
 
@@ -313,6 +317,13 @@ namespace Efrpg.Generators
 
                 if (indexesForName.Count > 1)
                     sb.Append(" }");
+
+                if (isAlternateKey)
+                {
+                    sb.AppendFormat(").HasName(\"{0}\");", indexName);
+                    indexes.Add(sb.ToString());
+                    continue;
+                }
 
                 // The name goes in HasIndex itself. HasIndex(x => x.A) returns the one unnamed index on A every time, so a
                 // second index on the same columns would rename the first rather than add another.

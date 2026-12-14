@@ -99,6 +99,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AlternateKeyNameTests.cs" />
     <Compile Include="CascadeDeleteTests.cs" />
     <Compile Include="ColumnDefaultTests.cs" />
     <Compile Include="ColumnNullabilityTests.cs" />
@@ -163,6 +164,7 @@
     <Compile Include="SettingsMetadataTests.cs" />
     <Compile Include="SettingsResetTests.cs" />
     <Compile Include="VsixItemTemplateTests.cs" />
+    <Compile Include="PartialUniqueIndexTests.cs" />
     <Compile Include="PluralisationTests.cs" />
     <Compile Include="ProjectNamespaceTests.cs" />
     <Compile Include="DecimalPrecisionTests.cs" />
