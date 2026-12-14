@@ -123,10 +123,10 @@ namespace Generator.Tests.Unit
         }
 
         [Test]
-        [TestCase(TemplateType.Ef6,     "HasName")]
-        [TestCase(TemplateType.EfCore8, "HasDatabaseName")]
-        [TestCase(TemplateType.EfCore9, "HasDatabaseName")]
-        public void EfCoreModelBuilder(TemplateType templateType, string hasName)
+        [TestCase(TemplateType.Ef6)]
+        [TestCase(TemplateType.EfCore8)]
+        [TestCase(TemplateType.EfCore9)]
+        public void EfCoreModelBuilder(TemplateType templateType)
         {
             // Arrange
             var fileManagement = new FileManagementService(new GeneratedTextTransformation());
@@ -141,16 +141,16 @@ namespace Generator.Tests.Unit
             // Assert
             Assert.AreEqual(4, list.Count);
 
-            Assert.AreEqual($@"builder.HasIndex(x => x.OrderID).{hasName}(""OrderID"");",                 list[0]);
-            Assert.AreEqual($@"builder.HasIndex(x => x.OrderID).{hasName}(""OrdersOrder_Details"");",     list[1]);
-            Assert.AreEqual($@"builder.HasIndex(x => x.ProductID).{hasName}(""ProductID"");",             list[2]);
-            Assert.AreEqual($@"builder.HasIndex(x => x.ProductID).{hasName}(""ProductsOrder_Details"");", list[3]);
+            Assert.AreEqual($@"builder.HasIndex(x => x.OrderID, ""OrderID"");",                 list[0]);
+            Assert.AreEqual($@"builder.HasIndex(x => x.OrderID, ""OrdersOrder_Details"");",     list[1]);
+            Assert.AreEqual($@"builder.HasIndex(x => x.ProductID, ""ProductID"");",             list[2]);
+            Assert.AreEqual($@"builder.HasIndex(x => x.ProductID, ""ProductsOrder_Details"");", list[3]);
         }
 
         [Test]
-        [TestCase(TemplateType.EfCore8, "HasDatabaseName")]
-        [TestCase(TemplateType.EfCore9, "HasDatabaseName")]
-        public void EfCoreModelBuilder_WithIncludeColumns(TemplateType templateType, string hasName)
+        [TestCase(TemplateType.EfCore8)]
+        [TestCase(TemplateType.EfCore9)]
+        public void EfCoreModelBuilder_WithIncludeColumns(TemplateType templateType)
         {
             // Arrange
             var fileManagement = new FileManagementService(new GeneratedTextTransformation());
@@ -200,13 +200,13 @@ namespace Generator.Tests.Unit
 
             // Assert
             Assert.AreEqual(1, list.Count);
-            Assert.AreEqual($@"builder.HasIndex(x => x.CustomerId).{hasName}(""IX_Orders_Customer"").IncludeProperties(""OrderDate"", ""Amount"");", list[0]);
+            Assert.AreEqual($@"builder.HasIndex(x => x.CustomerId, ""IX_Orders_Customer"").IncludeProperties(""OrderDate"", ""Amount"");", list[0]);
         }
 
         [Test]
-        [TestCase(TemplateType.EfCore8, "HasDatabaseName")]
-        [TestCase(TemplateType.EfCore9, "HasDatabaseName")]
-        public void EfCoreModelBuilder_IncludeColumns_HiddenColumnSkipped(TemplateType templateType, string hasName)
+        [TestCase(TemplateType.EfCore8)]
+        [TestCase(TemplateType.EfCore9)]
+        public void EfCoreModelBuilder_IncludeColumns_HiddenColumnSkipped(TemplateType templateType)
         {
             // Arrange
             var fileManagement = new FileManagementService(new GeneratedTextTransformation());
@@ -257,7 +257,7 @@ namespace Generator.Tests.Unit
 
             // Assert
             Assert.AreEqual(1, list.Count);
-            Assert.AreEqual($@"builder.HasIndex(x => x.CustomerId).{hasName}(""IX_Orders_Customer"").IncludeProperties(""OrderDate"");", list[0]);
+            Assert.AreEqual($@"builder.HasIndex(x => x.CustomerId, ""IX_Orders_Customer"").IncludeProperties(""OrderDate"");", list[0]);
         }
 
         // IsClustered() is an extension method in Microsoft.EntityFrameworkCore.SqlServer. MySQL reports every InnoDB

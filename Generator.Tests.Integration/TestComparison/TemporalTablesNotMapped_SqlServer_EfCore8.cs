@@ -220,7 +220,7 @@ namespace Efrpg.V9TemporalNotMapped
             builder.Property(x => x.SysStartTime).HasColumnName(@"SysStartTime").HasColumnType("datetime2").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.SysEndTime).HasColumnName(@"SysEndTime").HasColumnType("datetime2").IsRequired().ValueGeneratedNever();
 
-            builder.HasIndex(x => new { x.SysEndTime, x.SysStartTime }).HasDatabaseName("ix_TemporalDepartmentHistory");
+            builder.HasIndex(x => new { x.SysEndTime, x.SysStartTime }, "ix_TemporalDepartmentHistory");
         }
     }
 

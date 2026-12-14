@@ -23,7 +23,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
             builder.Property(x => x.FkParentArticle).HasColumnName(@"FK_ParentArticle").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("nvarchar(20)").IsRequired().HasMaxLength(20);
 
-            builder.HasIndex(x => new { x.FkFactory, x.FkArticleLevel, x.Code }).HasDatabaseName("UK_Articles").IsUnique();
+            builder.HasIndex(x => new { x.FkFactory, x.FkArticleLevel, x.Code }, "UK_Articles").IsUnique();
         }
     }
 

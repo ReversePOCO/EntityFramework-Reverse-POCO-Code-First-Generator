@@ -314,12 +314,11 @@ namespace Efrpg.Generators
                 if (indexesForName.Count > 1)
                     sb.Append(" }");
 
-                sb.Append(")"); // Close bracket for HasIndex()
-
-
-                sb.Append(isEfCore8Plus ? ".HasDatabaseName(\"" : ".HasName(\"");
+                // The name goes in HasIndex itself. HasIndex(x => x.A) returns the one unnamed index on A every time, so a
+                // second index on the same columns would rename the first rather than add another.
+                sb.Append(", \"");
                 sb.Append(indexName);
-                sb.Append("\")");
+                sb.Append("\")"); // Close bracket for HasIndex()
 
                 if (indexesForName.All(x => x.IsUnique) || indexesForName.All(x => x.IsUniqueConstraint))
                     sb.Append(".IsUnique()");
@@ -398,9 +397,14 @@ namespace Efrpg.Generators
             }
         }
 
-        protected override string GetCascadeOnDelete(bool cascadeOnDelete)
+        protected override string GetCascadeOnDelete(bool cascadeOnDelete, IList<Column> fkCols, string hasMethod)
         {
-            return cascadeOnDelete ? string.Empty : ".OnDelete(DeleteBehavior.ClientSetNull)";
+            // EF Core cascades by convention only for a required relationship, and a nullable foreign key column makes it
+            // optional, which defaults to ClientSetNull.
+            if (cascadeOnDelete)
+                return fkCols.Any(c => c.IsNullable) ? ".OnDelete(DeleteBehavior.Cascade)" : string.Empty;
+
+            return ".OnDelete(DeleteBehavior.ClientSetNull)";
         }
 
         protected override string GetForeignKeyConstraintName(string foreignKeyConstraintName)

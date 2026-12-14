@@ -1281,7 +1281,7 @@ namespace Efrpg.SQLite
             builder.Property(x => x.Date1).HasColumnName(@"date1").HasColumnType("date").IsRequired(false);
             builder.Property(x => x.Date2).HasColumnName(@"date2").HasColumnType("datetime").IsRequired(false);
 
-            builder.HasIndex(x => new { x.Int1, x.Int2 }).HasDatabaseName("IX_Efrpg_Composite");
+            builder.HasIndex(x => new { x.Int1, x.Int2 }, "IX_Efrpg_Composite");
         }
     }
 
@@ -1301,7 +1301,7 @@ namespace Efrpg.SQLite
 
             // Foreign keys
             builder.HasOne(a => a.Efrpg_EfrpgId).WithMany(b => b.EfrpgItems_EfrpgId).HasForeignKey(c => c.EfrpgId).HasConstraintName("FK_EfrpgItems_EfrpgId_Id");
-            builder.HasOne(a => a.ParentEfrpg).WithMany(b => b.EfrpgItems_ParentEfrpgId).HasForeignKey(c => c.ParentEfrpgId).HasConstraintName("FK_EfrpgItems_ParentEfrpgId_Id");
+            builder.HasOne(a => a.ParentEfrpg).WithMany(b => b.EfrpgItems_ParentEfrpgId).HasForeignKey(c => c.ParentEfrpgId).OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_EfrpgItems_ParentEfrpgId_Id");
         }
     }
 

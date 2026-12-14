@@ -21,7 +21,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
             builder.Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar(200)").IsRequired(false).HasMaxLength(200);
 
-            builder.HasIndex(x => new { x.FinancialInstitutionCode, x.OfficeName }).HasDatabaseName("UniqueOfficeName_FinancialInstitutionOffice").IsUnique();
+            builder.HasIndex(x => new { x.FinancialInstitutionCode, x.OfficeName }, "UniqueOfficeName_FinancialInstitutionOffice").IsUnique();
         }
     }
 

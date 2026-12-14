@@ -99,6 +99,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CascadeDeleteTests.cs" />
     <Compile Include="ColumnDefaultTests.cs" />
     <Compile Include="ColumnNullabilityTests.cs" />
     <Compile Include="DocSamples\DocSampleCatalogue.cs" />
@@ -154,6 +155,7 @@
     <Compile Include="WriteToOuterTests.cs" />
     <Compile Include="TestDbContextFilter.cs" />
     <Compile Include="FilterTests.cs" />
+    <Compile Include="IndexMigrationFidelityTests.cs" />
     <Compile Include="IndexModelBuilderTests.cs" />
     <Compile Include="TemplateTransformationTests.cs" />
     <Compile Include="SchemaReaderTests.cs" />

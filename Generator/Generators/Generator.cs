@@ -81,7 +81,7 @@ namespace Efrpg.Generators
         protected abstract string GetHasMethod(Relationship relationship, IList<Column> fkCols, IList<Column> pkCols, bool isNotEnforced, bool fkHasUniqueConstraint);
         protected abstract string GetWithMethod(Relationship relationship, IList<Column> fkCols, string fkPropName, string manyToManyMapping, string mapKey,
             bool includeReverseNavigation, string hasMethod, string pkTableNameHumanCase, string fkTableNameHumanCase, string primaryKeyColumns, bool fkHasUniqueConstraint);
-        protected abstract string GetCascadeOnDelete(bool cascadeOnDelete);
+        protected abstract string GetCascadeOnDelete(bool cascadeOnDelete, IList<Column> fkCols, string hasMethod);
         protected abstract string GetForeignKeyConstraintName(string foreignKeyConstraintName);
 
         private LicenceType _licenceType;
@@ -456,7 +456,7 @@ namespace Efrpg.Generators
             try
             {
                 var rawTables = _result.Tables;
-                var rawIndexes = _result.Indexes;
+                var rawIndexes = RemoveIncompleteIndexes(_result.Indexes);
                 var rawForeignKeys = _result.ForeignKeys;
 
                 AddTablesToFilters(rawTables);
@@ -494,6 +494,25 @@ namespace Efrpg.Generators
                 _fileManagementService.Error("// -----------------------------------------------------------------------------------------");
                 _fileManagementService.Error(string.Empty);
             }
+        }
+
+        // An index with an expression key column, such as PostgreSQL's (tenant_id, lower(email)) or a MySQL functional key
+        // part, arrives with a row for each plain column only. What is left is a different index, and a unique one
+        // would make tenant_id unique on its own, so an index with fewer rows than key columns is dropped whole.
+        private static List<RawIndex> RemoveIncompleteIndexes(List<RawIndex> rawIndexes)
+        {
+            if (rawIndexes == null)
+                return null;
+
+            var incomplete = new HashSet<Tuple<string, string, string>>(rawIndexes
+                .GroupBy(x => Tuple.Create(x.Schema, x.TableName, x.IndexName))
+                .Where(g => g.Select(x => x.ColumnName).Distinct().Count() < g.Max(x => x.ColumnCount))
+                .Select(g => g.Key));
+
+            if (incomplete.Count == 0)
+                return rawIndexes;
+
+            return rawIndexes.Where(x => !incomplete.Contains(Tuple.Create(x.Schema, x.TableName, x.IndexName))).ToList();
         }
 
         public static void IdentifyUniqueForeignKeys(List<RawIndex> rawIndexes, List<RawForeignKey> rawForeignKeys)
@@ -1648,7 +1667,7 @@ namespace Efrpg.Generators
                 hasMethod,
                 pkPropName,
                 withMethod,
-                GetCascadeOnDelete(cascadeOnDelete),
+                GetCascadeOnDelete(cascadeOnDelete, fkCols, hasMethod),
                 GetForeignKeyConstraintName(foreignKeyConstraintName));
         }
 

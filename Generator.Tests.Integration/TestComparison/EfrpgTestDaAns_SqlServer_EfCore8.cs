@@ -8282,7 +8282,7 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.Id).HasColumnName(@"id").HasColumnType("bigint").ValueGeneratedOnAdd().UseIdentityColumn();
             builder.Property(x => x.Num).HasColumnName(@"num").HasColumnType("bigint");
 
-            builder.HasIndex(x => new { x.Id, x.Num }).HasDatabaseName("U_Burak2").IsUnique();
+            builder.HasIndex(x => new { x.Id, x.Num }, "U_Burak2").IsUnique();
         }
     }
 
@@ -8429,7 +8429,7 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.DateCreated).HasColumnName(@"DateCreated").HasColumnType("datetime");
             builder.Property(x => x.DateChanged).HasColumnName(@"DateChanged").HasColumnType("datetime").IsRequired(false);
 
-            builder.HasIndex(x => x.Code).HasDatabaseName("UK_CODE_PARAM_MeetingTopicDetailSource").IsUnique();
+            builder.HasIndex(x => x.Code, "UK_CODE_PARAM_MeetingTopicDetailSource").IsUnique();
         }
     }
 
@@ -8709,7 +8709,7 @@ namespace Efrpg.V3TestE8Db
             // Foreign keys
             builder.HasOne(a => a.EventProcessor).WithMany(b => b.EventProcessorEventFilters).HasForeignKey(c => c.EventProcessorId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_EventProcessorEventFilter__EventProcessor");
 
-            builder.HasIndex(x => new { x.EventProcessorId, x.WantedEventId }).HasDatabaseName("IX_EventProcessorEventFilter").IsUnique();
+            builder.HasIndex(x => new { x.EventProcessorId, x.WantedEventId }, "IX_EventProcessorEventFilter").IsUnique();
         }
     }
 
@@ -8757,7 +8757,7 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier");
             builder.Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar(200)").IsRequired(false);
 
-            builder.HasIndex(x => new { x.FinancialInstitutionCode, x.OfficeName }).HasDatabaseName("UniqueOfficeName_FinancialInstitutionOffice").IsUnique();
+            builder.HasIndex(x => new { x.FinancialInstitutionCode, x.OfficeName }, "UniqueOfficeName_FinancialInstitutionOffice").IsUnique();
         }
     }
 
@@ -8803,8 +8803,8 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.NullValue).HasColumnName(@"null_value").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.NotNullValue).HasColumnName(@"not_null_value").HasColumnType("int");
 
-            builder.HasIndex(x => x.NotNullValue).HasDatabaseName("UQ_ForeignKeyIsNotEnforced_not_null_value").IsUnique();
-            builder.HasIndex(x => x.NullValue).HasDatabaseName("UQ_ForeignKeyIsNotEnforced_null_value").IsUnique();
+            builder.HasIndex(x => x.NotNullValue, "UQ_ForeignKeyIsNotEnforced_not_null_value").IsUnique();
+            builder.HasIndex(x => x.NullValue, "UQ_ForeignKeyIsNotEnforced_null_value").IsUnique();
         }
     }
 
@@ -8823,8 +8823,8 @@ namespace Efrpg.V3TestE8Db
             builder.HasOne(a => a.ForeignKeyIsNotEnforced_NotNullValue).WithOne(b => b.ForeignKeyIsNotEnforcedItem_NotNullValue).HasPrincipalKey<ForeignKeyIsNotEnforced>(p => p.NotNullValue).HasForeignKey<ForeignKeyIsNotEnforcedItem>(c => c.NotNullValue).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_ForeignKeyIsNotEnforcedItem_notnull_notnull");
             builder.HasOne(a => a.ForeignKeyIsNotEnforced_NullValue).WithOne(b => b.ForeignKeyIsNotEnforcedItem_NullValue).HasPrincipalKey<ForeignKeyIsNotEnforced>(p => p.NotNullValue).HasForeignKey<ForeignKeyIsNotEnforcedItem>(c => c.NullValue).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_ForeignKeyIsNotEnforcedItem_null_notnull");
 
-            builder.HasIndex(x => x.NotNullValue).HasDatabaseName("UQ_ForeignKeyIsNotEnforcedItem_not_null_value").IsUnique();
-            builder.HasIndex(x => x.NullValue).HasDatabaseName("UQ_ForeignKeyIsNotEnforcedItem_null_value").IsUnique();
+            builder.HasIndex(x => x.NotNullValue, "UQ_ForeignKeyIsNotEnforcedItem_not_null_value").IsUnique();
+            builder.HasIndex(x => x.NullValue, "UQ_ForeignKeyIsNotEnforcedItem_null_value").IsUnique();
         }
     }
 
@@ -8859,9 +8859,9 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.Cc).HasColumnName(@"CC").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.Dd).HasColumnName(@"DD").HasColumnType("int").IsRequired(false);
 
-            builder.HasIndex(x => new { x.Aa, x.Bb }).HasDatabaseName("UQ_HasPrincipalKeyTestParent_AB").IsUnique();
-            builder.HasIndex(x => new { x.Aa, x.Cc }).HasDatabaseName("UQ_HasPrincipalKeyTestParent_AC").IsUnique();
-            builder.HasIndex(x => new { x.Cc, x.Dd }).HasDatabaseName("UQ_HasPrincipalKeyTestParent_CD").IsUnique();
+            builder.HasIndex(x => new { x.Aa, x.Bb }, "UQ_HasPrincipalKeyTestParent_AB").IsUnique();
+            builder.HasIndex(x => new { x.Aa, x.Cc }, "UQ_HasPrincipalKeyTestParent_AC").IsUnique();
+            builder.HasIndex(x => new { x.Cc, x.Dd }, "UQ_HasPrincipalKeyTestParent_CD").IsUnique();
         }
     }
 
@@ -9003,9 +9003,9 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.CarId).HasColumnName(@"CarId").HasColumnType("int");
             builder.Property(x => x.DeletedAt).HasColumnName(@"DeletedAt").HasColumnType("datetime").IsRequired(false);
 
-            builder.HasIndex(x => x.BestHolidayTypeId).HasDatabaseName("IX_MultipleKeys_BestHolidayType");
-            builder.HasIndex(x => new { x.BestHolidayTypeId, x.BankId }).HasDatabaseName("IX_MultipleKeys_Holiday_Bank").IsUnique().HasFilter(@"([DeletedAt] IS NULL)");
-            builder.HasIndex(x => x.FavouriteColourId).HasDatabaseName("UC_MultipleKeys_FavouriteColour").IsUnique();
+            builder.HasIndex(x => x.BestHolidayTypeId, "IX_MultipleKeys_BestHolidayType");
+            builder.HasIndex(x => new { x.BestHolidayTypeId, x.BankId }, "IX_MultipleKeys_Holiday_Bank").IsUnique().HasFilter(@"([DeletedAt] IS NULL)");
+            builder.HasIndex(x => x.FavouriteColourId, "UC_MultipleKeys_FavouriteColour").IsUnique();
         }
     }
 
@@ -9352,7 +9352,7 @@ namespace Efrpg.V3TestE8Db
             builder.HasOne(a => a.TableA_TableAId).WithMany(b => b.TableBs).HasForeignKey(c => c.TableAId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_TableA_CompositeKey_Req");
             builder.HasOne(a => a.TableB1).WithOne(b => b.TableB2).HasForeignKey<TableB>(c => new { c.TableAId, c.TableBId }).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("ParentTableB_Hierarchy");
 
-            builder.HasIndex(x => x.TableAId).HasDatabaseName("fki_ParentTableA_FK_Constraint").IncludeProperties("ParentTableAId", "TableBDesc");
+            builder.HasIndex(x => x.TableAId, "fki_ParentTableA_FK_Constraint").IncludeProperties("ParentTableAId", "TableBDesc");
         }
     }
 
@@ -9702,7 +9702,7 @@ namespace Efrpg.V3TestE8Db
             builder.Property(x => x.FkParentArticle).HasColumnName(@"FK_ParentArticle").HasColumnType("int").IsRequired(false);
             builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("nvarchar(20)");
 
-            builder.HasIndex(x => new { x.FkFactory, x.FkArticleLevel, x.Code }).HasDatabaseName("UK_Articles").IsUnique();
+            builder.HasIndex(x => new { x.FkFactory, x.FkArticleLevel, x.Code }, "UK_Articles").IsUnique();
         }
     }
 

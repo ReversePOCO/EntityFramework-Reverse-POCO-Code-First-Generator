@@ -24,7 +24,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
             // Foreign keys
             builder.HasOne(a => a.EventProcessor).WithMany(b => b.EventProcessorEventFilters).HasForeignKey(c => c.EventProcessorId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_EventProcessorEventFilter__EventProcessor");
 
-            builder.HasIndex(x => new { x.EventProcessorId, x.WantedEventId }).HasDatabaseName("IX_EventProcessorEventFilter").IsUnique();
+            builder.HasIndex(x => new { x.EventProcessorId, x.WantedEventId }, "IX_EventProcessorEventFilter").IsUnique();
         }
     }
 

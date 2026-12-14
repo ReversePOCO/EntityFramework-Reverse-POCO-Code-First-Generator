@@ -214,7 +214,7 @@ namespace Azure9
             builder.Property(x => x.DisplayOrder).HasColumnName(@"DisplayOrder").HasColumnType("int").IsRequired();
             builder.Property(x => x.InEurope).HasColumnName(@"InEurope").HasColumnType("bit").IsRequired().HasDefaultValueSql(@"CONVERT([bit],(0))");
 
-            builder.HasIndex(x => new { x.DisplayOrder, x.Name }).HasDatabaseName("IX_Country_DisplayOrder_Name");
+            builder.HasIndex(x => new { x.DisplayOrder, x.Name }, "IX_Country_DisplayOrder_Name");
         }
     }
 

@@ -4387,7 +4387,7 @@
         protected abstract string GetHasMethod(Relationship relationship, IList<Column> fkCols, IList<Column> pkCols, bool isNotEnforced, bool fkHasUniqueConstraint);
         protected abstract string GetWithMethod(Relationship relationship, IList<Column> fkCols, string fkPropName, string manyToManyMapping, string mapKey,
             bool includeReverseNavigation, string hasMethod, string pkTableNameHumanCase, string fkTableNameHumanCase, string primaryKeyColumns, bool fkHasUniqueConstraint);
-        protected abstract string GetCascadeOnDelete(bool cascadeOnDelete);
+        protected abstract string GetCascadeOnDelete(bool cascadeOnDelete, IList<Column> fkCols, string hasMethod);
         protected abstract string GetForeignKeyConstraintName(string foreignKeyConstraintName);
 
         private LicenceType _licenceType;
@@ -4762,7 +4762,7 @@
             try
             {
                 var rawTables = _result.Tables;
-                var rawIndexes = _result.Indexes;
+                var rawIndexes = RemoveIncompleteIndexes(_result.Indexes);
                 var rawForeignKeys = _result.ForeignKeys;
 
                 AddTablesToFilters(rawTables);
@@ -4800,6 +4800,25 @@
                 _fileManagementService.Error("// -----------------------------------------------------------------------------------------");
                 _fileManagementService.Error(string.Empty);
             }
+        }
+
+        // An index with an expression key column, such as PostgreSQL's (tenant_id, lower(email)) or a MySQL functional key
+        // part, arrives with a row for each plain column only. What is left is a different index, and a unique one
+        // would make tenant_id unique on its own, so an index with fewer rows than key columns is dropped whole.
+        private static List<RawIndex> RemoveIncompleteIndexes(List<RawIndex> rawIndexes)
+        {
+            if (rawIndexes == null)
+                return null;
+
+            var incomplete = new HashSet<Tuple<string, string, string>>(rawIndexes
+                .GroupBy(x => Tuple.Create(x.Schema, x.TableName, x.IndexName))
+                .Where(g => g.Select(x => x.ColumnName).Distinct().Count() < g.Max(x => x.ColumnCount))
+                .Select(g => g.Key));
+
+            if (incomplete.Count == 0)
+                return rawIndexes;
+
+            return rawIndexes.Where(x => !incomplete.Contains(Tuple.Create(x.Schema, x.TableName, x.IndexName))).ToList();
         }
 
         public static void IdentifyUniqueForeignKeys(List<RawIndex> rawIndexes, List<RawForeignKey> rawForeignKeys)
@@ -5954,7 +5973,7 @@
                 hasMethod,
                 pkPropName,
                 withMethod,
-                GetCascadeOnDelete(cascadeOnDelete),
+                GetCascadeOnDelete(cascadeOnDelete, fkCols, hasMethod),
                 GetForeignKeyConstraintName(foreignKeyConstraintName));
         }
 
@@ -6740,9 +6759,13 @@
             }
         }
 
-        protected override string GetCascadeOnDelete(bool cascadeOnDelete)
+        protected override string GetCascadeOnDelete(bool cascadeOnDelete, IList<Column> fkCols, string hasMethod)
         {
-            return cascadeOnDelete ? string.Empty : ".WillCascadeOnDelete(false)";
+            // EF6 cascades by convention only for HasRequired, so an optional relationship has to ask for it.
+            if (cascadeOnDelete)
+                return hasMethod == "HasOptional" ? ".WillCascadeOnDelete()" : string.Empty;
+
+            return ".WillCascadeOnDelete(false)";
         }
 
         protected override string GetForeignKeyConstraintName(string foreignKeyConstraintName)
@@ -7059,12 +7082,11 @@
                 if (indexesForName.Count > 1)
                     sb.Append(" }");
 
-                sb.Append(")"); // Close bracket for HasIndex()
-
-
-                sb.Append(isEfCore8Plus ? ".HasDatabaseName(\"" : ".HasName(\"");
+                // The name goes in HasIndex itself. HasIndex(x => x.A) returns the one unnamed index on A every time, so a
+                // second index on the same columns would rename the first rather than add another.
+                sb.Append(", \"");
                 sb.Append(indexName);
-                sb.Append("\")");
+                sb.Append("\")"); // Close bracket for HasIndex()
 
                 if (indexesForName.All(x => x.IsUnique) || indexesForName.All(x => x.IsUniqueConstraint))
                     sb.Append(".IsUnique()");
@@ -7143,9 +7165,14 @@
             }
         }
 
-        protected override string GetCascadeOnDelete(bool cascadeOnDelete)
+        protected override string GetCascadeOnDelete(bool cascadeOnDelete, IList<Column> fkCols, string hasMethod)
         {
-            return cascadeOnDelete ? string.Empty : ".OnDelete(DeleteBehavior.ClientSetNull)";
+            // EF Core cascades by convention only for a required relationship, and a nullable foreign key column makes it
+            // optional, which defaults to ClientSetNull.
+            if (cascadeOnDelete)
+                return fkCols.Any(c => c.IsNullable) ? ".OnDelete(DeleteBehavior.Cascade)" : string.Empty;
+
+            return ".OnDelete(DeleteBehavior.ClientSetNull)";
         }
 
         protected override string GetForeignKeyConstraintName(string foreignKeyConstraintName)

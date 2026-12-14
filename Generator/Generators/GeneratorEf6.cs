@@ -283,9 +283,13 @@ namespace Efrpg.Generators
             }
         }
 
-        protected override string GetCascadeOnDelete(bool cascadeOnDelete)
+        protected override string GetCascadeOnDelete(bool cascadeOnDelete, IList<Column> fkCols, string hasMethod)
         {
-            return cascadeOnDelete ? string.Empty : ".WillCascadeOnDelete(false)";
+            // EF6 cascades by convention only for HasRequired, so an optional relationship has to ask for it.
+            if (cascadeOnDelete)
+                return hasMethod == "HasOptional" ? ".WillCascadeOnDelete()" : string.Empty;
+
+            return ".WillCascadeOnDelete(false)";
         }
 
         protected override string GetForeignKeyConstraintName(string foreignKeyConstraintName)

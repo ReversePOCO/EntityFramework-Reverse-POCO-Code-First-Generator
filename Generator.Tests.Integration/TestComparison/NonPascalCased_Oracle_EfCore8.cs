@@ -2166,7 +2166,7 @@ namespace Efrpg.Oracle
             // Foreign keys
             builder.HasOne(a => a.PARENT_COMPOSITE).WithMany(b => b.CHILD_COMPOSITEs).HasForeignKey(c => new { c.PARENT_KEY_ONE, c.PARENT_KEY_TWO }).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_CHILD_COMPOSITE_PARENT");
 
-            builder.HasIndex(x => new { x.PARENT_KEY_ONE, x.PARENT_KEY_TWO }).HasDatabaseName("IX_CHILD_COMPOSITE_PARENT");
+            builder.HasIndex(x => new { x.PARENT_KEY_ONE, x.PARENT_KEY_TWO }, "IX_CHILD_COMPOSITE_PARENT");
         }
     }
 
@@ -2311,8 +2311,8 @@ namespace Efrpg.Oracle
             builder.Property(x => x.A).HasColumnName(@"A").HasColumnType("number(10)").IsRequired();
             builder.Property(x => x.B).HasColumnName(@"B").HasColumnType("number(10)").IsRequired();
 
-            builder.HasIndex(x => x.UNIQUE_COL).HasDatabaseName("UQ_INDEX_TEST_UNIQUE_COL").IsUnique();
-            builder.HasIndex(x => new { x.A, x.B }).HasDatabaseName("UX_INDEX_TEST_A_B").IsUnique();
+            builder.HasIndex(x => x.UNIQUE_COL, "UQ_INDEX_TEST_UNIQUE_COL").IsUnique();
+            builder.HasIndex(x => new { x.A, x.B }, "UX_INDEX_TEST_A_B").IsUnique();
         }
     }
 
@@ -2409,7 +2409,7 @@ namespace Efrpg.Oracle
             builder.Property(x => x.ALT_KEY).HasColumnName(@"ALT_KEY").HasColumnType("number(10)").IsRequired();
             builder.Property(x => x.NAME).HasColumnName(@"NAME").HasColumnType("varchar2(50)").IsRequired().HasMaxLength(50);
 
-            builder.HasIndex(x => x.ALT_KEY).HasDatabaseName("UQ_PARENT_COMPOSITE_ALT").IsUnique();
+            builder.HasIndex(x => x.ALT_KEY, "UQ_PARENT_COMPOSITE_ALT").IsUnique();
         }
     }
 

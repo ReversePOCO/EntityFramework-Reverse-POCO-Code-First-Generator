@@ -2438,7 +2438,7 @@ namespace Efrpg.PostgreSQL
             // Foreign keys
             builder.HasOne(a => a.ParentComposite).WithMany(b => b.ChildComposites).HasForeignKey(c => new { c.ParentKeyOne, c.ParentKeyTwo }).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("fk_child_composite_parent");
 
-            builder.HasIndex(x => new { x.ParentKeyOne, x.ParentKeyTwo }).HasDatabaseName("ix_child_composite_parent");
+            builder.HasIndex(x => new { x.ParentKeyOne, x.ParentKeyTwo }, "ix_child_composite_parent");
         }
     }
 
@@ -2627,9 +2627,9 @@ namespace Efrpg.PostgreSQL
             builder.Property(x => x.A).HasColumnName(@"a").HasColumnType("integer").IsRequired();
             builder.Property(x => x.B).HasColumnName(@"b").HasColumnType("integer").IsRequired();
 
-            builder.HasIndex(x => x.A).HasDatabaseName("ix_index_test_live");
-            builder.HasIndex(x => x.UniqueCol).HasDatabaseName("uq_index_test_unique_col").IsUnique();
-            builder.HasIndex(x => new { x.A, x.B }).HasDatabaseName("ux_index_test_a_b").IsUnique();
+            builder.HasIndex(x => x.A, "ix_index_test_live");
+            builder.HasIndex(x => x.UniqueCol, "uq_index_test_unique_col").IsUnique();
+            builder.HasIndex(x => new { x.A, x.B }, "ux_index_test_a_b").IsUnique();
         }
     }
 
@@ -2725,7 +2725,7 @@ namespace Efrpg.PostgreSQL
             builder.Property(x => x.AltKey).HasColumnName(@"alt_key").HasColumnType("integer").IsRequired();
             builder.Property(x => x.Name).HasColumnName(@"name").HasColumnType("character varying(50)").IsRequired().HasMaxLength(50);
 
-            builder.HasIndex(x => x.AltKey).HasDatabaseName("uq_parent_composite_alt_key").IsUnique();
+            builder.HasIndex(x => x.AltKey, "uq_parent_composite_alt_key").IsUnique();
         }
     }
 

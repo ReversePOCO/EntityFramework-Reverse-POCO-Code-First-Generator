@@ -2245,7 +2245,7 @@ namespace Tester.Integration.EFCore9
             builder.Property(x => x.Description).HasColumnName(@"Description").HasColumnType("ntext").IsRequired(false);
             builder.Property(x => x.Picture).HasColumnName(@"Picture").HasColumnType("image(2147483647)").IsRequired(false).HasMaxLength(2147483647);
 
-            builder.HasIndex(x => x.CategoryName).HasDatabaseName("CategoryName");
+            builder.HasIndex(x => x.CategoryName, "CategoryName");
         }
     }
 
@@ -2299,10 +2299,10 @@ namespace Tester.Integration.EFCore9
                     j => j.HasOne<Customer>().WithMany().HasForeignKey("CustomerID"),
                     j => j.ToTable("CustomerCustomerDemo", "dbo"));
 
-            builder.HasIndex(x => x.City).HasDatabaseName("City");
-            builder.HasIndex(x => x.CompanyName).HasDatabaseName("CompanyName");
-            builder.HasIndex(x => x.PostalCode).HasDatabaseName("PostalCode");
-            builder.HasIndex(x => x.Region).HasDatabaseName("Region");
+            builder.HasIndex(x => x.City, "City");
+            builder.HasIndex(x => x.CompanyName, "CompanyName");
+            builder.HasIndex(x => x.PostalCode, "PostalCode");
+            builder.HasIndex(x => x.Region, "Region");
         }
     }
 
@@ -2368,8 +2368,8 @@ namespace Tester.Integration.EFCore9
                     j => j.HasOne<Employee>().WithMany().HasForeignKey("EmployeeID"),
                     j => j.ToTable("EmployeeTerritories", "dbo"));
 
-            builder.HasIndex(x => x.LastName).HasDatabaseName("LastName");
-            builder.HasIndex(x => x.PostalCode).HasDatabaseName("PostalCode");
+            builder.HasIndex(x => x.LastName, "LastName");
+            builder.HasIndex(x => x.PostalCode, "PostalCode");
         }
     }
 
@@ -2438,14 +2438,14 @@ namespace Tester.Integration.EFCore9
             builder.HasOne(a => a.Employee).WithMany(b => b.Orders).HasForeignKey(c => c.EmployeeId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Orders_Employees");
             builder.HasOne(a => a.Shipper).WithMany(b => b.Orders).HasForeignKey(c => c.ShipVia).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Orders_Shippers");
 
-            builder.HasIndex(x => x.CustomerId).HasDatabaseName("CustomerID");
-            builder.HasIndex(x => x.CustomerId).HasDatabaseName("CustomersOrders");
-            builder.HasIndex(x => x.EmployeeId).HasDatabaseName("EmployeeID");
-            builder.HasIndex(x => x.EmployeeId).HasDatabaseName("EmployeesOrders");
-            builder.HasIndex(x => x.OrderDate).HasDatabaseName("OrderDate");
-            builder.HasIndex(x => x.ShippedDate).HasDatabaseName("ShippedDate");
-            builder.HasIndex(x => x.ShipVia).HasDatabaseName("ShippersOrders");
-            builder.HasIndex(x => x.ShipPostalCode).HasDatabaseName("ShipPostalCode");
+            builder.HasIndex(x => x.CustomerId, "CustomerID");
+            builder.HasIndex(x => x.CustomerId, "CustomersOrders");
+            builder.HasIndex(x => x.EmployeeId, "EmployeeID");
+            builder.HasIndex(x => x.EmployeeId, "EmployeesOrders");
+            builder.HasIndex(x => x.OrderDate, "OrderDate");
+            builder.HasIndex(x => x.ShippedDate, "ShippedDate");
+            builder.HasIndex(x => x.ShipVia, "ShippersOrders");
+            builder.HasIndex(x => x.ShipPostalCode, "ShipPostalCode");
         }
     }
 
@@ -2467,10 +2467,10 @@ namespace Tester.Integration.EFCore9
             builder.HasOne(a => a.Order).WithMany(b => b.OrderDetails).HasForeignKey(c => c.OrderId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Order_Details_Orders");
             builder.HasOne(a => a.Product).WithMany(b => b.OrderDetails).HasForeignKey(c => c.ProductId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Order_Details_Products");
 
-            builder.HasIndex(x => x.OrderId).HasDatabaseName("OrderID");
-            builder.HasIndex(x => x.OrderId).HasDatabaseName("OrdersOrder_Details");
-            builder.HasIndex(x => x.ProductId).HasDatabaseName("ProductID");
-            builder.HasIndex(x => x.ProductId).HasDatabaseName("ProductsOrder_Details");
+            builder.HasIndex(x => x.OrderId, "OrderID");
+            builder.HasIndex(x => x.OrderId, "OrdersOrder_Details");
+            builder.HasIndex(x => x.ProductId, "ProductID");
+            builder.HasIndex(x => x.ProductId, "ProductsOrder_Details");
         }
     }
 
@@ -2559,11 +2559,11 @@ namespace Tester.Integration.EFCore9
             builder.HasOne(a => a.Category).WithMany(b => b.Products).HasForeignKey(c => c.CategoryId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Products_Categories");
             builder.HasOne(a => a.Supplier).WithMany(b => b.Products).HasForeignKey(c => c.SupplierId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Products_Suppliers");
 
-            builder.HasIndex(x => x.CategoryId).HasDatabaseName("CategoriesProducts");
-            builder.HasIndex(x => x.CategoryId).HasDatabaseName("CategoryID");
-            builder.HasIndex(x => x.ProductName).HasDatabaseName("ProductName");
-            builder.HasIndex(x => x.SupplierId).HasDatabaseName("SupplierID");
-            builder.HasIndex(x => x.SupplierId).HasDatabaseName("SuppliersProducts");
+            builder.HasIndex(x => x.CategoryId, "CategoriesProducts");
+            builder.HasIndex(x => x.CategoryId, "CategoryID");
+            builder.HasIndex(x => x.ProductName, "ProductName");
+            builder.HasIndex(x => x.SupplierId, "SupplierID");
+            builder.HasIndex(x => x.SupplierId, "SuppliersProducts");
         }
     }
 
@@ -2731,8 +2731,8 @@ namespace Tester.Integration.EFCore9
             builder.Property(x => x.Fax).HasColumnName(@"Fax").HasColumnType("nvarchar(24)").IsRequired(false).HasMaxLength(24);
             builder.Property(x => x.HomePage).HasColumnName(@"HomePage").HasColumnType("ntext").IsRequired(false);
 
-            builder.HasIndex(x => x.CompanyName).HasDatabaseName("CompanyName");
-            builder.HasIndex(x => x.PostalCode).HasDatabaseName("PostalCode");
+            builder.HasIndex(x => x.CompanyName, "CompanyName");
+            builder.HasIndex(x => x.PostalCode, "PostalCode");
         }
     }
 

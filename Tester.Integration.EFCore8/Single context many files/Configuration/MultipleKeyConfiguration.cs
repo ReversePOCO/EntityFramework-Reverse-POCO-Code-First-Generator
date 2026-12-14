@@ -24,9 +24,9 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
             builder.Property(x => x.CarId).HasColumnName(@"CarId").HasColumnType("int").IsRequired();
             builder.Property(x => x.DeletedAt).HasColumnName(@"DeletedAt").HasColumnType("datetime").IsRequired(false);
 
-            builder.HasIndex(x => x.BestHolidayTypeId).HasDatabaseName("IX_MultipleKeys_BestHolidayType");
-            builder.HasIndex(x => new { x.BestHolidayTypeId, x.BankId }).HasDatabaseName("IX_MultipleKeys_Holiday_Bank").IsUnique().HasFilter(@"([DeletedAt] IS NULL)");
-            builder.HasIndex(x => x.FavouriteColourId).HasDatabaseName("UC_MultipleKeys_FavouriteColour").IsUnique();
+            builder.HasIndex(x => x.BestHolidayTypeId, "IX_MultipleKeys_BestHolidayType");
+            builder.HasIndex(x => new { x.BestHolidayTypeId, x.BankId }, "IX_MultipleKeys_Holiday_Bank").IsUnique().HasFilter(@"([DeletedAt] IS NULL)");
+            builder.HasIndex(x => x.FavouriteColourId, "UC_MultipleKeys_FavouriteColour").IsUnique();
         }
     }
 

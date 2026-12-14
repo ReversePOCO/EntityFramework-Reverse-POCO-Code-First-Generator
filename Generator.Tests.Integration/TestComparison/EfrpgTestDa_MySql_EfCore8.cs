@@ -2581,9 +2581,9 @@ namespace Efrpg.MySql
             // Foreign keys
             builder.HasOne(a => a.ParentComposite).WithMany(b => b.ChildComposites).HasForeignKey(c => new { c.ParentKeyOne, c.ParentKeyTwo }).HasConstraintName("FK_ChildComposite_Parent");
 
-            builder.HasIndex(x => new { x.ParentKeyOne, x.ParentKeyTwo }).HasDatabaseName("FK_ChildComposite_Parent");
-            builder.HasIndex(x => x.Note).HasDatabaseName("IX_ChildComposite_Note");
-            builder.HasIndex(x => x.UniqueCode).HasDatabaseName("UQ_ChildComposite_UniqueCode").IsUnique();
+            builder.HasIndex(x => new { x.ParentKeyOne, x.ParentKeyTwo }, "FK_ChildComposite_Parent");
+            builder.HasIndex(x => x.Note, "IX_ChildComposite_Note");
+            builder.HasIndex(x => x.UniqueCode, "UQ_ChildComposite_UniqueCode").IsUnique();
         }
     }
 
@@ -2645,7 +2645,7 @@ namespace Efrpg.MySql
             // Foreign keys
             builder.HasOne(a => a.Employee_ReportsTo).WithMany(b => b.Employees).HasForeignKey(c => c.ReportsTo).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Employee_ReportsTo");
 
-            builder.HasIndex(x => x.ReportsTo).HasDatabaseName("FK_Employee_ReportsTo");
+            builder.HasIndex(x => x.ReportsTo, "FK_Employee_ReportsTo");
         }
     }
 
@@ -2681,8 +2681,8 @@ namespace Efrpg.MySql
             builder.HasOne(a => a.ArrivalAirport).WithMany(b => b.Flights_ArrivalAirportId).HasForeignKey(c => c.ArrivalAirportId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Flight_Arrival");
             builder.HasOne(a => a.DepartureAirport).WithMany(b => b.Flights_DepartureAirportId).HasForeignKey(c => c.DepartureAirportId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Flight_Departure");
 
-            builder.HasIndex(x => x.ArrivalAirportId).HasDatabaseName("FK_Flight_Arrival");
-            builder.HasIndex(x => x.DepartureAirportId).HasDatabaseName("FK_Flight_Departure");
+            builder.HasIndex(x => x.ArrivalAirportId, "FK_Flight_Arrival");
+            builder.HasIndex(x => x.DepartureAirportId, "FK_Flight_Departure");
         }
     }
 
@@ -2702,10 +2702,10 @@ namespace Efrpg.MySql
             builder.Property(x => x.B).HasColumnName(@"B").HasColumnType("int");
             builder.Property(x => x.Quantity).HasColumnName(@"Quantity").HasColumnType("int");
 
-            builder.HasIndex(x => x.Body).HasDatabaseName("FT_IndexTest_Body");
-            builder.HasIndex(x => x.Title).HasDatabaseName("IX_IndexTest_TitlePrefix");
-            builder.HasIndex(x => x.UniqueCol).HasDatabaseName("UQ_IndexTest_UniqueCol").IsUnique();
-            builder.HasIndex(x => new { x.A, x.B }).HasDatabaseName("UX_IndexTest_A_B").IsUnique();
+            builder.HasIndex(x => x.Body, "FT_IndexTest_Body");
+            builder.HasIndex(x => x.Title, "IX_IndexTest_TitlePrefix");
+            builder.HasIndex(x => x.UniqueCol, "UQ_IndexTest_UniqueCol").IsUnique();
+            builder.HasIndex(x => new { x.A, x.B }, "UX_IndexTest_A_B").IsUnique();
         }
     }
 
@@ -2789,7 +2789,7 @@ namespace Efrpg.MySql
             // Foreign keys
             builder.HasOne(a => a.ChildComposite).WithMany(b => b.PrincipalKeyChilds).HasPrincipalKey(p => p.UniqueCode).HasForeignKey(c => c.ParentUniqueCode).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_PrincipalKeyChild");
 
-            builder.HasIndex(x => x.ParentUniqueCode).HasDatabaseName("FK_PrincipalKeyChild");
+            builder.HasIndex(x => x.ParentUniqueCode, "FK_PrincipalKeyChild");
         }
     }
 
@@ -2867,7 +2867,7 @@ namespace Efrpg.MySql
             builder.HasOne(a => a.Course).WithMany(b => b.StudentCourses).HasForeignKey(c => c.CourseId).HasConstraintName("FK_StudentCourse_Course");
             builder.HasOne(a => a.Student).WithMany(b => b.StudentCourses).HasForeignKey(c => c.StudentId).HasConstraintName("FK_StudentCourse_Student");
 
-            builder.HasIndex(x => x.CourseId).HasDatabaseName("FK_StudentCourse_Course");
+            builder.HasIndex(x => x.CourseId, "FK_StudentCourse_Course");
         }
     }
 
