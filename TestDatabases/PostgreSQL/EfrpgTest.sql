@@ -500,6 +500,26 @@ CREATE        INDEX ix_index_test_live  ON public.index_test (a) WHERE is_delete
 
 
 -- ---------------------------------------------------------------------------------------------------------
+-- CHECK constraints, a descending index key column and a partial index. An EF Core migration recreates none
+-- of them unless the configuration states them: HasCheckConstraint, IsDescending and HasFilter.
+-- ---------------------------------------------------------------------------------------------------------
+CREATE TABLE public.fulfilment_order
+(
+    id          serial PRIMARY KEY,
+    customer_id integer     NOT NULL,
+    created_at  timestamp   NOT NULL,
+    shipped_at  timestamp   NULL,
+    state       varchar(10) NOT NULL,
+    quantity    integer     NOT NULL,
+    CONSTRAINT ck_fulfilment_order_state    CHECK (state IN ('NEW', 'PICKING', 'SHIPPED')),
+    CONSTRAINT ck_fulfilment_order_quantity CHECK (quantity > 0)
+);
+
+CREATE INDEX ix_fulfilment_order_customer_created ON public.fulfilment_order (customer_id, created_at DESC);
+CREATE INDEX ix_fulfilment_order_shipped_at       ON public.fulfilment_order (shipped_at) WHERE shipped_at IS NOT NULL;
+
+
+-- ---------------------------------------------------------------------------------------------------------
 -- Partitioned table. relkind is 'p' rather than 'r', which the index and table reads have to allow for.
 -- ---------------------------------------------------------------------------------------------------------
 CREATE TABLE public.measurement

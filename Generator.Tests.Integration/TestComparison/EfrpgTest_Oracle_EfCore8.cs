@@ -45,6 +45,7 @@ namespace Efrpg.Oracle
         DbSet<Employee> Employees { get; set; } // EMPLOYEE
         DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // EXPRESSION_DEFAULT
         DbSet<Flight> Flights { get; set; } // FLIGHT
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FULFILMENT_ORDER
         DbSet<IdentityAlway> IdentityAlways { get; set; } // IDENTITY_ALWAYS
         DbSet<IdentityByDefault> IdentityByDefaults { get; set; } // IDENTITY_BY_DEFAULT
         DbSet<IndexTest> IndexTests { get; set; } // INDEX_TEST
@@ -168,6 +169,7 @@ namespace Efrpg.Oracle
         public DbSet<Employee> Employees { get; set; } // EMPLOYEE
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // EXPRESSION_DEFAULT
         public DbSet<Flight> Flights { get; set; } // FLIGHT
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FULFILMENT_ORDER
         public DbSet<IdentityAlway> IdentityAlways { get; set; } // IDENTITY_ALWAYS
         public DbSet<IdentityByDefault> IdentityByDefaults { get; set; } // IDENTITY_BY_DEFAULT
         public DbSet<IndexTest> IndexTests { get; set; } // INDEX_TEST
@@ -230,6 +232,7 @@ namespace Efrpg.Oracle
             modelBuilder.ApplyConfiguration(new EmployeeConfiguration());
             modelBuilder.ApplyConfiguration(new ExpressionDefaultConfiguration());
             modelBuilder.ApplyConfiguration(new FlightConfiguration());
+            modelBuilder.ApplyConfiguration(new FulfilmentOrderConfiguration());
             modelBuilder.ApplyConfiguration(new IdentityAlwayConfiguration());
             modelBuilder.ApplyConfiguration(new IdentityByDefaultConfiguration());
             modelBuilder.ApplyConfiguration(new IndexTestConfiguration());
@@ -443,6 +446,7 @@ namespace Efrpg.Oracle
         public DbSet<Employee> Employees { get; set; } = null!; // EMPLOYEE
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } = null!; // EXPRESSION_DEFAULT
         public DbSet<Flight> Flights { get; set; } = null!; // FLIGHT
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } = null!; // FULFILMENT_ORDER
         public DbSet<IdentityAlway> IdentityAlways { get; set; } = null!; // IDENTITY_ALWAYS
         public DbSet<IdentityByDefault> IdentityByDefaults { get; set; } = null!; // IDENTITY_BY_DEFAULT
         public DbSet<IndexTest> IndexTests { get; set; } = null!; // INDEX_TEST
@@ -486,6 +490,7 @@ namespace Efrpg.Oracle
             Employees = new FakeDbSet<Employee>("EmployeeId");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             Flights = new FakeDbSet<Flight>("FlightId");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             IdentityAlways = new FakeDbSet<IdentityAlway>("Id");
             IdentityByDefaults = new FakeDbSet<IdentityByDefault>("Id");
             IndexTests = new FakeDbSet<IndexTest>("Id");
@@ -1745,6 +1750,20 @@ namespace Efrpg.Oracle
         public virtual Airport DepartureAirport { get; set; } = null!; // FK_FLIGHT_DEPARTURE
     }
 
+    // FULFILMENT_ORDER
+    /// <summary>
+    /// Check constraints and a descending index key column
+    /// </summary>
+    public class FulfilmentOrder
+    {
+        public int Id { get; set; } // ID (Primary key)
+        public int CustomerId { get; set; } // CUSTOMER_ID
+        public DateTime CreatedAt { get; set; } // CREATED_AT
+        public DateTime? ShippedAt { get; set; } // SHIPPED_AT
+        public string State { get; set; } = null!; // STATE (length: 10)
+        public int Quantity { get; set; } // QUANTITY
+    }
+
     // IDENTITY_ALWAYS
     public class IdentityAlway
     {
@@ -2268,6 +2287,25 @@ namespace Efrpg.Oracle
             // Foreign keys
             builder.HasOne(a => a.ArrivalAirport).WithMany(b => b.Flights_ArrivalAirportId).HasForeignKey(c => c.ArrivalAirportId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_FLIGHT_ARRIVAL");
             builder.HasOne(a => a.DepartureAirport).WithMany(b => b.Flights_DepartureAirportId).HasForeignKey(c => c.DepartureAirportId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_FLIGHT_DEPARTURE");
+        }
+    }
+
+    // FULFILMENT_ORDER
+    public class FulfilmentOrderConfiguration : IEntityTypeConfiguration<FulfilmentOrder>
+    {
+        public void Configure(EntityTypeBuilder<FulfilmentOrder> builder)
+        {
+            builder.ToTable("FULFILMENT_ORDER", "EFRPGTEST", t => t.HasComment(@"Check constraints and a descending index key column"));
+            builder.HasKey(x => x.Id).HasName("PK_FULFILMENT_ORDER");
+
+            builder.Property(x => x.Id).HasColumnName(@"ID").HasColumnType("number(10)").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
+            builder.Property(x => x.CustomerId).HasColumnName(@"CUSTOMER_ID").HasColumnType("number(10)").IsRequired();
+            builder.Property(x => x.CreatedAt).HasColumnName(@"CREATED_AT").HasColumnType("timestamp").IsRequired();
+            builder.Property(x => x.ShippedAt).HasColumnName(@"SHIPPED_AT").HasColumnType("timestamp").IsRequired(false);
+            builder.Property(x => x.State).HasColumnName(@"STATE").HasColumnType("varchar2(10)").IsRequired().HasMaxLength(10);
+            builder.Property(x => x.Quantity).HasColumnName(@"QUANTITY").HasColumnType("number(10)").IsRequired();
+
+            builder.HasIndex(x => new { x.CustomerId, x.CreatedAt }, "IX_FULFILMENT_ORDER_CUST_CREATED").IsDescending(false, true);
         }
     }
 

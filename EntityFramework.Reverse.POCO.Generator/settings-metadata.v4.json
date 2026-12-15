@@ -747,6 +747,19 @@
       "runtimeOnly": false
     },
     {
+      "name": "GenerateCheckConstraints",
+      "wikiPage": "Settings.GenerateCheckConstraints",
+      "type": "bool",
+      "kind": "bool",
+      "section": "Other settings",
+      "help": "EF Core only. If true, each table's CHECK constraints are mapped with HasCheckConstraint(), so a migration or EnsureCreated recreates them. Off by default, as the expressions are the database's own SQL and only that database can run them.",
+      "defaultValue": "false",
+      "inDatabaseTt": true,
+      "commentedOut": false,
+      "multiLine": false,
+      "runtimeOnly": false
+    },
+    {
       "name": "IncludeFieldNameConstants",
       "wikiPage": "Settings.IncludeFieldNameConstants",
       "type": "bool",

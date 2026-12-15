@@ -406,6 +406,27 @@ CREATE TABLE IndexTest
 
 
 -- ---------------------------------------------------------------------------------------------------------
+-- CHECK constraints and a descending index key column (honoured since 8.0). An EF Core migration recreates
+-- neither unless the configuration states them: HasCheckConstraint and IsDescending. The NOT ENFORCED check
+-- must not be generated, as HasCheckConstraint cannot say a constraint is not enforced. MySQL has no partial
+-- indexes.
+-- ---------------------------------------------------------------------------------------------------------
+CREATE TABLE FulfilmentOrder
+(
+    Id          INT AUTO_INCREMENT PRIMARY KEY,
+    CustomerId  INT             NOT NULL,
+    CreatedAt   DATETIME        NOT NULL,
+    ShippedAt   DATETIME        NULL,
+    State       VARCHAR(10)     NOT NULL,
+    Quantity    INT             NOT NULL,
+    CONSTRAINT CK_FulfilmentOrder_State       CHECK (State IN ('NEW', 'PICKING', 'SHIPPED')),
+    CONSTRAINT CK_FulfilmentOrder_Quantity    CHECK (Quantity > 0),
+    CONSTRAINT CK_FulfilmentOrder_NotEnforced CHECK (Quantity < 1000000) NOT ENFORCED,
+    KEY IX_FulfilmentOrder_Customer_Created (CustomerId, CreatedAt DESC)
+) COMMENT = 'Check constraints and a descending index key column';
+
+
+-- ---------------------------------------------------------------------------------------------------------
 -- An enum lookup table with no group column, so both the grouped and ungrouped enum paths are covered.
 -- ---------------------------------------------------------------------------------------------------------
 CREATE TABLE Status

@@ -1,0 +1,50 @@
+<!--
+    The schema the Settings.GenerateCheckConstraints wiki examples are generated from.
+
+    A hand-written efrpg payload, like DocSampleSchema.xml, and kept apart from it so the check constraints cannot
+    change samples that have nothing to do with them. The CheckConstraints rows are shaped exactly as efrpg 1.5.0
+    reports SQL Server constraints: the expression as sys.check_constraints holds it, which is SQL Server's own
+    rewrite of what was written, without the CHECK keyword.
+
+    The equivalent SQL Server DDL, which is what the wiki page shows the reader, is in DocSampleCheckSchema.sql.
+    Keep the two in step.
+-->
+<EfrpgResult schemaVersion="5"
+             toolVersion="1.5.0"
+             defaultSchema="dbo"
+             databaseDetails=""
+             includeSchema="true"
+             canReadStoredProcedures="true"
+             hasIdentityColumnSupport="true"
+             doNotSpecifySizeForMaxLength="false">
+
+  <!-- Licensed, so no sample depends on whether the machine running the tests has a ReversePOCO.txt. -->
+  <Licence status="Valid" file="" registeredTo="" company="" licenceType="Commercial" numLicences="1" validUntil="31 DEC 9999" />
+
+  <Tables>
+    <!-- dbo.Shipment -->
+    <Row schemaName="dbo" tableName="Shipment" isView="false" isSynonym="false" ordinal="1" columnName="ShipmentId" typeName="int"     isNullable="false" maxLength="0"  precision="10" scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="true"  primaryKeyOrdinal="1" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="Shipment" isView="false" isSynonym="false" ordinal="2" columnName="State"      typeName="varchar" isNullable="false" maxLength="10" precision="0"  scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+    <Row schemaName="dbo" tableName="Shipment" isView="false" isSynonym="false" ordinal="3" columnName="Quantity"   typeName="int"     isNullable="false" maxLength="0"  precision="10" scale="0" dateTimePrecision="0" isIdentity="false" isComputed="false" isRowGuid="false" generatedAlwaysType="0" isStoreGenerated="false" primaryKey="false" primaryKeyOrdinal="0" isForeignKey="false" synonymTriggerName="" default="" />
+  </Tables>
+
+  <ForeignKeys />
+
+  <Indexes>
+    <Row schema="dbo" tableName="Shipment" indexName="PK_Shipment" keyOrdinal="1" columnName="ShipmentId" columnCount="1" isUnique="true" isPrimaryKey="true" isUniqueConstraint="false" isClustered="true" filterDefinition="" includedColumns="" isDescending="false" />
+  </Indexes>
+
+  <ExtendedProperties />
+  <Sequences />
+  <Triggers />
+  <MemoryOptimisedTables />
+  <TemporalTables />
+
+  <CheckConstraints>
+    <Row schemaName="dbo" tableName="Shipment" constraintName="CK_Shipment_Quantity" definition="([Quantity]&gt;(0))" />
+    <Row schemaName="dbo" tableName="Shipment" constraintName="CK_Shipment_State"    definition="([State]='SHIPPED' OR [State]='PICKING' OR [State]='NEW')" />
+  </CheckConstraints>
+
+  <StoredProcedures />
+  <Errors />
+</EfrpgResult>

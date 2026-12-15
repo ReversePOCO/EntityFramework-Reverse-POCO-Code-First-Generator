@@ -75,6 +75,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         public DbSet<Footer> Footers { get; set; } = null!; // footer
         public DbSet<ForeignKeyIsNotEnforced> ForeignKeyIsNotEnforceds { get; set; } = null!; // ForeignKeyIsNotEnforced
         public DbSet<ForeignKeyIsNotEnforcedItem> ForeignKeyIsNotEnforcedItems { get; set; } = null!; // ForeignKeyIsNotEnforcedItem
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } = null!; // FulfilmentOrder
         public DbSet<HasPrincipalKeyTestChild> HasPrincipalKeyTestChilds { get; set; } = null!; // HasPrincipalKeyTestChild
         public DbSet<HasPrincipalKeyTestParent> HasPrincipalKeyTestParents { get; set; } = null!; // HasPrincipalKeyTestParent
         public DbSet<Header> Headers { get; set; } = null!; // header
@@ -200,6 +201,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             Footers = new FakeDbSet<Footer>("Id");
             ForeignKeyIsNotEnforceds = new FakeDbSet<ForeignKeyIsNotEnforced>("Id");
             ForeignKeyIsNotEnforcedItems = new FakeDbSet<ForeignKeyIsNotEnforcedItem>("Id");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             HasPrincipalKeyTestChilds = new FakeDbSet<HasPrincipalKeyTestChild>("Id");
             HasPrincipalKeyTestParents = new FakeDbSet<HasPrincipalKeyTestParent>("Id");
             Headers = new FakeDbSet<Header>("Id", "AnotherId");

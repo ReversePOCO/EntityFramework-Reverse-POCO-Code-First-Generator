@@ -48,6 +48,7 @@ namespace Efrpg.PostgreSQL
         DbSet<Employee> Employees { get; set; } // employee
         DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // expression_default
         DbSet<Flight> Flights { get; set; } // flight
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // fulfilment_order
         DbSet<HarishChild> HarishChilds { get; set; } // harish_child
         DbSet<HarishParent> HarishParents { get; set; } // harish_parent
         DbSet<IdentityAlway> IdentityAlways { get; set; } // identity_always
@@ -142,6 +143,7 @@ namespace Efrpg.PostgreSQL
         public DbSet<Employee> Employees { get; set; } // employee
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // expression_default
         public DbSet<Flight> Flights { get; set; } // flight
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // fulfilment_order
         public DbSet<HarishChild> HarishChilds { get; set; } // harish_child
         public DbSet<HarishParent> HarishParents { get; set; } // harish_parent
         public DbSet<IdentityAlway> IdentityAlways { get; set; } // identity_always
@@ -251,6 +253,7 @@ namespace Efrpg.PostgreSQL
             modelBuilder.Configurations.Add(new EmployeeConfiguration());
             modelBuilder.Configurations.Add(new ExpressionDefaultConfiguration());
             modelBuilder.Configurations.Add(new FlightConfiguration());
+            modelBuilder.Configurations.Add(new FulfilmentOrderConfiguration());
             modelBuilder.Configurations.Add(new HarishChildConfiguration());
             modelBuilder.Configurations.Add(new HarishParentConfiguration());
             modelBuilder.Configurations.Add(new IdentityAlwayConfiguration());
@@ -289,6 +292,27 @@ namespace Efrpg.PostgreSQL
                 .HasColumnAnnotation(
                     IndexAnnotation.AnnotationName,
                     new IndexAnnotation(new IndexAttribute("ix_child_composite_parent", 2))
+                );
+
+            modelBuilder.Entity<FulfilmentOrder>()
+                .Property(e => e.CustomerId)
+                .HasColumnAnnotation(
+                    IndexAnnotation.AnnotationName,
+                    new IndexAnnotation(new IndexAttribute("ix_fulfilment_order_customer_created", 1))
+                );
+
+            modelBuilder.Entity<FulfilmentOrder>()
+                .Property(e => e.CreatedAt)
+                .HasColumnAnnotation(
+                    IndexAnnotation.AnnotationName,
+                    new IndexAnnotation(new IndexAttribute("ix_fulfilment_order_customer_created", 2))
+                );
+
+            modelBuilder.Entity<FulfilmentOrder>()
+                .Property(e => e.ShippedAt)
+                .HasColumnAnnotation(
+                    IndexAnnotation.AnnotationName,
+                    new IndexAnnotation(new IndexAttribute("ix_fulfilment_order_shipped_at", 1))
                 );
 
             modelBuilder.Entity<IndexTest>()
@@ -344,6 +368,7 @@ namespace Efrpg.PostgreSQL
             modelBuilder.Configurations.Add(new EmployeeConfiguration(schema));
             modelBuilder.Configurations.Add(new ExpressionDefaultConfiguration(schema));
             modelBuilder.Configurations.Add(new FlightConfiguration(schema));
+            modelBuilder.Configurations.Add(new FulfilmentOrderConfiguration(schema));
             modelBuilder.Configurations.Add(new HarishChildConfiguration(schema));
             modelBuilder.Configurations.Add(new HarishParentConfiguration(schema));
             modelBuilder.Configurations.Add(new IdentityAlwayConfiguration(schema));
@@ -517,6 +542,7 @@ namespace Efrpg.PostgreSQL
         public DbSet<Employee> Employees { get; set; } // employee
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // expression_default
         public DbSet<Flight> Flights { get; set; } // flight
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // fulfilment_order
         public DbSet<HarishChild> HarishChilds { get; set; } // harish_child
         public DbSet<HarishParent> HarishParents { get; set; } // harish_parent
         public DbSet<IdentityAlway> IdentityAlways { get; set; } // identity_always
@@ -566,6 +592,7 @@ namespace Efrpg.PostgreSQL
             Employees = new FakeDbSet<Employee>("EmployeeId");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             Flights = new FakeDbSet<Flight>("FlightId");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             HarishChilds = new FakeDbSet<HarishChild>("Id");
             HarishParents = new FakeDbSet<HarishParent>("Id");
             IdentityAlways = new FakeDbSet<IdentityAlway>("Id");
@@ -1345,6 +1372,17 @@ namespace Efrpg.PostgreSQL
         public virtual Airport DepartureAirport { get; set; } // fk_flight_departure
     }
 
+    // fulfilment_order
+    public class FulfilmentOrder
+    {
+        public int Id { get; set; } // id (Primary key)
+        public int CustomerId { get; set; } // customer_id
+        public DateTime CreatedAt { get; set; } // created_at
+        public DateTime? ShippedAt { get; set; } // shipped_at
+        public string State { get; set; } // state (length: 10)
+        public int Quantity { get; set; } // quantity
+    }
+
     // harish_child
     public class HarishChild
     {
@@ -2033,6 +2071,28 @@ namespace Efrpg.PostgreSQL
             // Foreign keys
             HasRequired(a => a.ArrivalAirport).WithMany(b => b.Flights_ArrivalAirportId).HasForeignKey(c => c.ArrivalAirportId).WillCascadeOnDelete(false); // fk_flight_arrival
             HasRequired(a => a.DepartureAirport).WithMany(b => b.Flights_DepartureAirportId).HasForeignKey(c => c.DepartureAirportId).WillCascadeOnDelete(false); // fk_flight_departure
+        }
+    }
+
+    // fulfilment_order
+    public class FulfilmentOrderConfiguration : EntityTypeConfiguration<FulfilmentOrder>
+    {
+        public FulfilmentOrderConfiguration()
+            : this("public")
+        {
+        }
+
+        public FulfilmentOrderConfiguration(string schema)
+        {
+            ToTable("fulfilment_order", schema);
+            HasKey(x => x.Id);
+
+            Property(x => x.Id).HasColumnName(@"id").HasColumnType("integer").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.Identity);
+            Property(x => x.CustomerId).HasColumnName(@"customer_id").HasColumnType("integer").IsRequired();
+            Property(x => x.CreatedAt).HasColumnName(@"created_at").HasColumnType("timestamp without time zone").IsRequired();
+            Property(x => x.ShippedAt).HasColumnName(@"shipped_at").HasColumnType("timestamp without time zone").IsOptional();
+            Property(x => x.State).HasColumnName(@"state").HasColumnType("character varying").IsRequired().HasMaxLength(10);
+            Property(x => x.Quantity).HasColumnName(@"quantity").HasColumnType("integer").IsRequired();
         }
     }
 

@@ -95,6 +95,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         public DbSet<Footer> Footers { get; set; } // footer
         public DbSet<ForeignKeyIsNotEnforced> ForeignKeyIsNotEnforceds { get; set; } // ForeignKeyIsNotEnforced
         public DbSet<ForeignKeyIsNotEnforcedItem> ForeignKeyIsNotEnforcedItems { get; set; } // ForeignKeyIsNotEnforcedItem
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         public DbSet<HasPrincipalKeyTestChild> HasPrincipalKeyTestChilds { get; set; } // HasPrincipalKeyTestChild
         public DbSet<HasPrincipalKeyTestParent> HasPrincipalKeyTestParents { get; set; } // HasPrincipalKeyTestParent
         public DbSet<Header> Headers { get; set; } // header
@@ -244,6 +245,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             modelBuilder.ApplyConfiguration(new FooterConfiguration());
             modelBuilder.ApplyConfiguration(new ForeignKeyIsNotEnforcedConfiguration());
             modelBuilder.ApplyConfiguration(new ForeignKeyIsNotEnforcedItemConfiguration());
+            modelBuilder.ApplyConfiguration(new FulfilmentOrderConfiguration());
             modelBuilder.ApplyConfiguration(new HasPrincipalKeyTestChildConfiguration());
             modelBuilder.ApplyConfiguration(new HasPrincipalKeyTestParentConfiguration());
             modelBuilder.ApplyConfiguration(new HeaderConfiguration());

@@ -490,6 +490,34 @@ namespace Efrpg.Generators
             };
         }
 
+        // One HasCheckConstraint per constraint, written on the TableBuilder so it works with or without data annotations.
+        // EF Core needs a name for each, so one the database did not name (only SQLite allows that) gets CK_<table>_<n>.
+        private static List<string> CheckConstraintMappings(Table table)
+        {
+            var mappings = new List<string>();
+            if (!Settings.MapCheckConstraints() || table.IsView || table.CheckConstraints == null || !table.CheckConstraints.Any())
+                return mappings;
+
+            var unnamed = 0;
+            var named = table.CheckConstraints
+                .Select(x => new
+                {
+                    Name = string.IsNullOrEmpty(x.ConstraintName) ? string.Format("CK_{0}_{1}", table.DbName, ++unnamed) : x.ConstraintName,
+                    x.Definition
+                })
+                .OrderBy(x => x.Name, StringComparer.Ordinal)
+                .ToList();
+
+            foreach (var checkConstraint in named)
+            {
+                mappings.Add(string.Format("builder.ToTable(tb => tb.HasCheckConstraint(\"{0}\", @\"{1}\"));",
+                    checkConstraint.Name.Replace("\\", "\\\\").Replace("\"", "\\\""),
+                    checkConstraint.Definition.Replace("\"", "\"\"")));
+            }
+
+            return mappings;
+        }
+
         // The namespaces PostgreSQL's own column types live in. In one generated file the context's usings happened to
         // cover NpgsqlTypes and System.Collections, but nothing imported PhysicalAddress's namespace, and a POCO in a
         // file of its own had none of them.
@@ -790,8 +818,12 @@ namespace Efrpg.Generators
             var indexes = _generator.IndexModelBuilder(table);
             var hasIndexes = indexes != null && indexes.Any();
 
+            var checkConstraints = CheckConstraintMappings(table);
+
             var data = new PocoConfigurationModel
             {
+                CheckConstraints = checkConstraints,
+                HasCheckConstraints = checkConstraints.Any(),
                 HasTemporalTable = Settings.MapTemporalTables() && table.Temporal != null,
                 TemporalMapping = Settings.MapTemporalTables() && table.Temporal != null
                     ? CreateTemporalTable(table)

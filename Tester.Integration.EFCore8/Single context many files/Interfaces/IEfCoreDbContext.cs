@@ -73,6 +73,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Interfaces
         DbSet<Footer> Footers { get; set; } // footer
         DbSet<ForeignKeyIsNotEnforced> ForeignKeyIsNotEnforceds { get; set; } // ForeignKeyIsNotEnforced
         DbSet<ForeignKeyIsNotEnforcedItem> ForeignKeyIsNotEnforcedItems { get; set; } // ForeignKeyIsNotEnforcedItem
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         DbSet<HasPrincipalKeyTestChild> HasPrincipalKeyTestChilds { get; set; } // HasPrincipalKeyTestChild
         DbSet<HasPrincipalKeyTestParent> HasPrincipalKeyTestParents { get; set; } // HasPrincipalKeyTestParent
         DbSet<Header> Headers { get; set; } // header

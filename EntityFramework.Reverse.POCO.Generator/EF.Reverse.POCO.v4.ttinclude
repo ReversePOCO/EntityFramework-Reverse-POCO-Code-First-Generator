@@ -98,6 +98,7 @@
         public static bool IncludeGeneratorVersionInCode = false; // If true, will include the version number of the generator in the generated code (Settings.ShowLicenseInfo must also be true).
         public static bool TrimCharFields = false; // EF Core option only. If true, will TrimEnd() 'char' fields when read from the database.
         public static bool UseTemporalTables = true; // EF Core and SQL Server only. If true, system-versioned temporal tables are mapped with IsTemporal(): their period columns become shadow properties and their history tables are not generated. If false, both tables are generated as ordinary entities.
+        public static bool GenerateCheckConstraints = false; // EF Core only. If true, each table's CHECK constraints are mapped with HasCheckConstraint(), so a migration or EnsureCreated recreates them. Off by default, as the expressions are the database's own SQL and only that database can run them.
         public static bool IncludeFieldNameConstants = false; // Will include public const string {{NameHumanCase}}Field = "{{NameHumanCase}}"; in the generated POCO class. It allows you to use a constant instead of magic strings.
         public static bool UsePropertiesForStoredProcResultSets = false; // Stored procedure result set return models are rendered as fields (false) or properties (true).
         public static bool MergeMultipleStoredProcModelsIfAllSame = true; // Some stored procedures are reported as having multiple result sets when in fact there is only one. Set this to true to merge identical result sets.
@@ -997,6 +998,7 @@
         public static bool IsEfCore9Plus() => EfCoreVersion() >= 9;
         public static bool IsEfCore10Plus() => EfCoreVersion() >= 10;
         public static bool IsEfCore11Plus() => EfCoreVersion() >= 11;
+        public static bool MapCheckConstraints() => GenerateCheckConstraints && IsEfCore8Plus(); // HasCheckConstraint() is EF Core only
         public static bool MapTemporalTables() => UseTemporalTables && IsEfCore8Plus() && DatabaseType == DatabaseType.SqlServer; // IsTemporal() is in the SQL Server provider only
         public static int EfCoreVersion()
         {
@@ -3635,6 +3637,34 @@
             };
         }
 
+        // One HasCheckConstraint per constraint, written on the TableBuilder so it works with or without data annotations.
+        // EF Core needs a name for each, so one the database did not name (only SQLite allows that) gets CK_<table>_<n>.
+        private static List<string> CheckConstraintMappings(Table table)
+        {
+            var mappings = new List<string>();
+            if (!Settings.MapCheckConstraints() || table.IsView || table.CheckConstraints == null || !table.CheckConstraints.Any())
+                return mappings;
+
+            var unnamed = 0;
+            var named = table.CheckConstraints
+                .Select(x => new
+                {
+                    Name = string.IsNullOrEmpty(x.ConstraintName) ? string.Format("CK_{0}_{1}", table.DbName, ++unnamed) : x.ConstraintName,
+                    x.Definition
+                })
+                .OrderBy(x => x.Name, StringComparer.Ordinal)
+                .ToList();
+
+            foreach (var checkConstraint in named)
+            {
+                mappings.Add(string.Format("builder.ToTable(tb => tb.HasCheckConstraint(\"{0}\", @\"{1}\"));",
+                    checkConstraint.Name.Replace("\\", "\\\\").Replace("\"", "\\\""),
+                    checkConstraint.Definition.Replace("\"", "\"\"")));
+            }
+
+            return mappings;
+        }
+
         // The namespaces PostgreSQL's own column types live in. In one generated file the context's usings happened to
         // cover NpgsqlTypes and System.Collections, but nothing imported PhysicalAddress's namespace, and a POCO in a
         // file of its own had none of them.
@@ -3935,8 +3965,12 @@
             var indexes = _generator.IndexModelBuilder(table);
             var hasIndexes = indexes != null && indexes.Any();
 
+            var checkConstraints = CheckConstraintMappings(table);
+
             var data = new PocoConfigurationModel
             {
+                CheckConstraints = checkConstraints,
+                HasCheckConstraints = checkConstraints.Any(),
                 HasTemporalTable = Settings.MapTemporalTables() && table.Temporal != null,
                 TemporalMapping = Settings.MapTemporalTables() && table.Temporal != null
                     ? CreateTemporalTable(table)
@@ -4788,6 +4822,9 @@
                 if (Settings.MapTemporalTables())
                     AddTemporalTablesToFilters(_result.TemporalTables);
 
+                if (Settings.MapCheckConstraints())
+                    AddCheckConstraintsToFilters(_result.CheckConstraints);
+
                 SetupEntityAndConfig(); // Must be done last
             }
             catch (Exception x)
@@ -5210,6 +5247,26 @@
                         if (column.DbName == temporal.PeriodStartColumn || column.DbName == temporal.PeriodEndColumn)
                             column.Hidden = true;
                     }
+                }
+            }
+        }
+
+        private void AddCheckConstraintsToFilters(List<RawCheckConstraint> checkConstraints)
+        {
+            if (checkConstraints == null || !checkConstraints.Any())
+                return;
+
+            foreach (var filterKeyValuePair in FilterList.GetFilters())
+            {
+                var filter = filterKeyValuePair.Value;
+
+                foreach (var checkConstraint in checkConstraints)
+                {
+                    var t = filter.Tables.GetTable(checkConstraint.TableName, checkConstraint.SchemaName);
+                    if (t == null || t.IsView)
+                        continue;
+
+                    t.CheckConstraints.Add(checkConstraint);
                 }
             }
         }
@@ -7134,6 +7191,10 @@
 
                 if (indexesForName.All(x => x.IsUnique) || indexesForName.All(x => x.IsUniqueConstraint))
                     sb.Append(".IsUnique()");
+
+                // One value per key column, in key order. A bare IsDescending() would mean every column is descending.
+                if (indexesForName.Any(x => x.IsDescending))
+                    sb.AppendFormat(".IsDescending({0})", string.Join(", ", indexesForName.Select(x => x.IsDescending ? "true" : "false")));
 
                 if (Settings.DatabaseType == DatabaseType.SqlServer && indexesForName.All(x => x.IsClustered))
                     sb.Append(isEfCore8Plus ? ".IsClustered()" : ".ForSqlServerIsClustered()");
@@ -13484,6 +13545,7 @@ and limitations under the License.
         public List<RawMemoryOptimisedTable> MemoryOptimisedTables { get; set; } = new List<RawMemoryOptimisedTable>();
         public List<RawExtendedProperty>     ExtendedProperties    { get; set; } = new List<RawExtendedProperty>();
         public List<RawTemporalTable>        TemporalTables        { get; set; } = new List<RawTemporalTable>();
+        public List<RawCheckConstraint>      CheckConstraints      { get; set; } = new List<RawCheckConstraint>();
 
         public bool HasErrors => Errors.Any();
     }
@@ -13532,6 +13594,7 @@ and limitations under the License.
             result.Triggers              = Rows(root, "Triggers",             ReadTrigger);
             result.MemoryOptimisedTables = Rows(root, "MemoryOptimisedTables",ReadMemoryOptimisedTable);
             result.TemporalTables        = Rows(root, "TemporalTables",       ReadTemporalTable); // Absent from older tools, which reads as no temporal tables
+            result.CheckConstraints      = Rows(root, "CheckConstraints",     ReadCheckConstraint); // Absent before schema version 5, which reads as no check constraints
             result.StoredProcedures      = Rows(root, "StoredProcedures",     ReadStoredProcedure);
             result.Errors                = Rows(root, "Errors",               ReadError);
 
@@ -13606,7 +13669,8 @@ and limitations under the License.
                 Byt(e, "keyOrdinal"), Str(e, "columnName"), Int(e, "columnCount"),
                 Bool(e, "isUnique"), Bool(e, "isPrimaryKey"),
                 Bool(e, "isUniqueConstraint"), Bool(e, "isClustered"),
-                Str(e, "filterDefinition"), Str(e, "includedColumns")
+                Str(e, "filterDefinition"), Str(e, "includedColumns"),
+                Bool(e, "isDescending") // Absent before schema version 5, which reads as ascending
             );
         }
 
@@ -13650,6 +13714,11 @@ and limitations under the License.
                 Str(e, "historySchemaName"), Str(e, "historyTableName"),
                 Str(e, "periodStartColumn"), Str(e, "periodEndColumn")
             );
+        }
+
+        private static RawCheckConstraint ReadCheckConstraint(XElement e)
+        {
+            return new RawCheckConstraint(Str(e, "schemaName"), Str(e, "tableName"), Str(e, "constraintName"), Str(e, "definition"));
         }
 
         private static RawStoredProcedure ReadStoredProcedure(XElement e)
@@ -14031,6 +14100,23 @@ and limitations under the License.
             return maxValues.TryGetValue(type, out value) ? value : null;
         }
     }
+    // A CHECK constraint, with its expression as the database reports it and without the CHECK keyword. The name is empty
+    // when the database has none, as for an unnamed SQLite constraint.
+    public class RawCheckConstraint
+    {
+        public readonly string SchemaName;
+        public readonly string TableName;
+        public readonly string ConstraintName;
+        public readonly string Definition;
+
+        public RawCheckConstraint(string schemaName, string tableName, string constraintName, string definition)
+        {
+            SchemaName     = schemaName;
+            TableName      = tableName;
+            ConstraintName = constraintName;
+            Definition     = definition;
+        }
+    }
 
     // Raw enumeration rows read from the database by the efrpg tool.
     // The Generator transforms these into Enumeration/EnumerationMember objects,
@@ -14137,10 +14223,11 @@ and limitations under the License.
         public readonly bool IsClustered;
         public readonly string FilterDefinition;
         public readonly List<string> IncludedColumns;
+        public readonly bool IsDescending;
 
         public RawIndex(string schema, string tableName, string indexName, byte keyOrdinal,
             string columnName, int columnCount, bool isUnique, bool isPrimaryKey,
-            bool isUniqueConstraint, bool isClustered, string filterDefinition = "", string includedColumns = "")
+            bool isUniqueConstraint, bool isClustered, string filterDefinition = "", string includedColumns = "", bool isDescending = false)
         {
             Schema = schema;
             TableName = tableName;
@@ -14157,13 +14244,14 @@ and limitations under the License.
             IncludedColumns = string.IsNullOrEmpty(included)
                 ? new List<string>()
                 : included.Split(',').Select(x => x.Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList();
+            IsDescending = isDescending;
         }
 
         public string Dump()
         {
-            return string.Format("new RawIndex(\"{0}\", \"{1}\", \"{2}\", {3}, \"{4}\", {5}, {6}, {7}, {8}, {9}, \"{10}\", \"{11}\"),",
+            return string.Format("new RawIndex(\"{0}\", \"{1}\", \"{2}\", {3}, \"{4}\", {5}, {6}, {7}, {8}, {9}, \"{10}\", \"{11}\", {12}),",
                 Schema, TableName, IndexName, KeyOrdinal, ColumnName, ColumnCount, IsUnique ? "true" : "false", IsPrimaryKey ? "true" : "false",
-                IsUniqueConstraint ? "true" : "false", IsClustered ? "true" : "false", FilterDefinition, string.Join(",", IncludedColumns));
+                IsUniqueConstraint ? "true" : "false", IsClustered ? "true" : "false", FilterDefinition, string.Join(",", IncludedColumns), IsDescending ? "true" : "false");
         }
     }
 
@@ -15515,6 +15603,7 @@ and limitations under the License.
         public bool RemoveTable;
         public bool IsMemoryOptimised;
         public RawTemporalTable Temporal; // Set when this is a SQL Server system-versioned temporal table
+        public List<RawCheckConstraint> CheckConstraints = new List<RawCheckConstraint>();
         public string AdditionalComment;
         public string PluralNameOverride;
         public string DbSetModifier = "public";
@@ -16016,6 +16105,8 @@ and limitations under the License.
         public string Name { get; set; }
         public bool HasTemporalTable { get; set; }
         public TemporalTable TemporalMapping { get; set; }
+        public List<string> CheckConstraints { get; set; }
+        public bool HasCheckConstraints { get; set; }
         public string ConfigurationClassName { get; set; }
         public string NameHumanCaseWithSuffix { get; set; }
         public string Schema { get; set; }
@@ -19450,6 +19541,11 @@ public class FakeDbContextTransaction : IDbContextTransaction{{#newline}}
             ttb.HasPeriodStart(""{{TemporalMapping.PeriodStartColumn}}"").HasColumnName(""{{TemporalMapping.PeriodStartColumn}}"").HasPrecision({{TemporalMapping.PeriodStartPrecision}});{{#newline}}
             ttb.HasPeriodEnd(""{{TemporalMapping.PeriodEndColumn}}"").HasColumnName(""{{TemporalMapping.PeriodEndColumn}}"").HasPrecision({{TemporalMapping.PeriodEndPrecision}});{{#newline}}
         }));{{#newline}}
+{{/if}}
+{{#if HasCheckConstraints}}
+{{#each CheckConstraints}}
+        {{this}}{{#newline}}
+{{/each}}
 {{/if}}
         {{PrimaryKeyNameHumanCase}}{{#newline}}{{#newline}}
 

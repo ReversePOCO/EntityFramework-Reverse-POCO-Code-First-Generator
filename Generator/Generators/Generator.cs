@@ -482,6 +482,9 @@ namespace Efrpg.Generators
                 if (Settings.MapTemporalTables())
                     AddTemporalTablesToFilters(_result.TemporalTables);
 
+                if (Settings.MapCheckConstraints())
+                    AddCheckConstraintsToFilters(_result.CheckConstraints);
+
                 SetupEntityAndConfig(); // Must be done last
             }
             catch (Exception x)
@@ -904,6 +907,26 @@ namespace Efrpg.Generators
                         if (column.DbName == temporal.PeriodStartColumn || column.DbName == temporal.PeriodEndColumn)
                             column.Hidden = true;
                     }
+                }
+            }
+        }
+
+        private void AddCheckConstraintsToFilters(List<RawCheckConstraint> checkConstraints)
+        {
+            if (checkConstraints == null || !checkConstraints.Any())
+                return;
+
+            foreach (var filterKeyValuePair in FilterList.GetFilters())
+            {
+                var filter = filterKeyValuePair.Value;
+
+                foreach (var checkConstraint in checkConstraints)
+                {
+                    var t = filter.Tables.GetTable(checkConstraint.TableName, checkConstraint.SchemaName);
+                    if (t == null || t.IsView)
+                        continue;
+
+                    t.CheckConstraints.Add(checkConstraint);
                 }
             }
         }

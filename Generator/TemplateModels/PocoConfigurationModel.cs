@@ -7,6 +7,8 @@ namespace Efrpg.TemplateModels
         public string Name { get; set; }
         public bool HasTemporalTable { get; set; }
         public TemporalTable TemporalMapping { get; set; }
+        public List<string> CheckConstraints { get; set; }
+        public bool HasCheckConstraints { get; set; }
         public string ConfigurationClassName { get; set; }
         public string NameHumanCaseWithSuffix { get; set; }
         public string Schema { get; set; }

@@ -34,6 +34,7 @@ namespace Efrpg.SQLite
         DbSet<Efrpg> Efrpgs { get; set; } // Efrpg
         DbSet<EfrpgItem> EfrpgItems { get; set; } // EfrpgItems
         DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // ExpressionDefault
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         DbSet<StringDefaultEscaping> StringDefaultEscapings { get; set; } // StringDefaultEscaping
         DbSet<ThisIsAView> ThisIsAViews { get; set; } // ThisIsAView
 
@@ -105,6 +106,7 @@ namespace Efrpg.SQLite
         public DbSet<Efrpg> Efrpgs { get; set; } // Efrpg
         public DbSet<EfrpgItem> EfrpgItems { get; set; } // EfrpgItems
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // ExpressionDefault
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         public DbSet<StringDefaultEscaping> StringDefaultEscapings { get; set; } // StringDefaultEscaping
         public DbSet<ThisIsAView> ThisIsAViews { get; set; } // ThisIsAView
 
@@ -133,6 +135,7 @@ namespace Efrpg.SQLite
             modelBuilder.ApplyConfiguration(new EfrpgConfiguration());
             modelBuilder.ApplyConfiguration(new EfrpgItemConfiguration());
             modelBuilder.ApplyConfiguration(new ExpressionDefaultConfiguration());
+            modelBuilder.ApplyConfiguration(new FulfilmentOrderConfiguration());
             modelBuilder.ApplyConfiguration(new StringDefaultEscapingConfiguration());
             modelBuilder.ApplyConfiguration(new ThisIsAViewConfiguration());
 
@@ -186,6 +189,7 @@ namespace Efrpg.SQLite
         public DbSet<Efrpg> Efrpgs { get; set; } = null!; // Efrpg
         public DbSet<EfrpgItem> EfrpgItems { get; set; } = null!; // EfrpgItems
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } = null!; // ExpressionDefault
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } = null!; // FulfilmentOrder
         public DbSet<StringDefaultEscaping> StringDefaultEscapings { get; set; } = null!; // StringDefaultEscaping
         public DbSet<ThisIsAView> ThisIsAViews { get; set; } = null!; // ThisIsAView
 
@@ -197,6 +201,7 @@ namespace Efrpg.SQLite
             Efrpgs = new FakeDbSet<Efrpg>("Id");
             EfrpgItems = new FakeDbSet<EfrpgItem>("Id");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             StringDefaultEscapings = new FakeDbSet<StringDefaultEscaping>("Id");
             ThisIsAViews = new FakeDbSet<ThisIsAView>();
 
@@ -1207,6 +1212,17 @@ namespace Efrpg.SQLite
         }
     }
 
+    // FulfilmentOrder
+    public class FulfilmentOrder
+    {
+        public long Id { get; set; } // Id (Primary key)
+        public long CustomerId { get; set; } // CustomerId
+        public DateTime CreatedAt { get; set; } // CreatedAt
+        public DateTime? ShippedAt { get; set; } // ShippedAt
+        public string State { get; set; } = null!; // State
+        public long Quantity { get; set; } // Quantity
+    }
+
     // StringDefaultEscaping
     public class StringDefaultEscaping
     {
@@ -1281,6 +1297,7 @@ namespace Efrpg.SQLite
             builder.Property(x => x.Date1).HasColumnName(@"date1").HasColumnType("date").IsRequired(false);
             builder.Property(x => x.Date2).HasColumnName(@"date2").HasColumnType("datetime").IsRequired(false);
 
+            builder.HasIndex(x => x.Text3, "IX_Efrpg");
             builder.HasIndex(x => new { x.Int1, x.Int2 }, "IX_Efrpg_Composite");
         }
     }
@@ -1319,6 +1336,26 @@ namespace Efrpg.SQLite
             builder.Property(x => x.DueAt).HasColumnName(@"DueAt").HasColumnType("datetime").IsRequired(false).HasDefaultValueSql(@"datetime('now', '+30 days')");
             builder.Property(x => x.LiteralText).HasColumnName(@"LiteralText").HasColumnType("text").IsRequired().IsUnicode(false);
             builder.Property(x => x.NumberText).HasColumnName(@"NumberText").HasColumnType("text").IsRequired().IsUnicode(false);
+        }
+    }
+
+    // FulfilmentOrder
+    public class FulfilmentOrderConfiguration : IEntityTypeConfiguration<FulfilmentOrder>
+    {
+        public void Configure(EntityTypeBuilder<FulfilmentOrder> builder)
+        {
+            builder.ToTable("FulfilmentOrder", "main");
+            builder.HasKey(x => x.Id);
+
+            builder.Property(x => x.Id).HasColumnName(@"Id").HasColumnType("integer").IsRequired().ValueGeneratedOnAdd();
+            builder.Property(x => x.CustomerId).HasColumnName(@"CustomerId").HasColumnType("integer").IsRequired();
+            builder.Property(x => x.CreatedAt).HasColumnName(@"CreatedAt").HasColumnType("datetime").IsRequired();
+            builder.Property(x => x.ShippedAt).HasColumnName(@"ShippedAt").HasColumnType("datetime").IsRequired(false);
+            builder.Property(x => x.State).HasColumnName(@"State").HasColumnType("text").IsRequired().IsUnicode(false);
+            builder.Property(x => x.Quantity).HasColumnName(@"Quantity").HasColumnType("integer").IsRequired();
+
+            builder.HasIndex(x => new { x.CustomerId, x.CreatedAt }, "IX_FulfilmentOrder_Customer_Created").IsDescending(false, true);
+            builder.HasIndex(x => x.ShippedAt, "IX_FulfilmentOrder_ShippedAt").HasFilter(@"ShippedAt IS NOT NULL");
         }
     }
 

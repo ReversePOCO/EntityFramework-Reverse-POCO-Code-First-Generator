@@ -1897,6 +1897,11 @@ public class FakeDbContextTransaction : IDbContextTransaction{{#newline}}
             ttb.HasPeriodEnd(""{{TemporalMapping.PeriodEndColumn}}"").HasColumnName(""{{TemporalMapping.PeriodEndColumn}}"").HasPrecision({{TemporalMapping.PeriodEndPrecision}});{{#newline}}
         }));{{#newline}}
 {{/if}}
+{{#if HasCheckConstraints}}
+{{#each CheckConstraints}}
+        {{this}}{{#newline}}
+{{/each}}
+{{/if}}
         {{PrimaryKeyNameHumanCase}}{{#newline}}{{#newline}}
 
 {{#each Columns}}

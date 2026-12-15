@@ -44,6 +44,7 @@ namespace Efrpg.MySql
         DbSet<Employee> Employees { get; set; } // Employee
         DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // ExpressionDefault
         DbSet<Flight> Flights { get; set; } // Flight
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         DbSet<IndexTest> IndexTests { get; set; } // IndexTest
         DbSet<OrderStatus> OrderStatus { get; set; } // OrderStatus
         DbSet<ParentComposite> ParentComposites { get; set; } // ParentComposite
@@ -151,6 +152,7 @@ namespace Efrpg.MySql
         public DbSet<Employee> Employees { get; set; } // Employee
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // ExpressionDefault
         public DbSet<Flight> Flights { get; set; } // Flight
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         public DbSet<IndexTest> IndexTests { get; set; } // IndexTest
         public DbSet<OrderStatus> OrderStatus { get; set; } // OrderStatus
         public DbSet<ParentComposite> ParentComposites { get; set; } // ParentComposite
@@ -197,6 +199,7 @@ namespace Efrpg.MySql
             modelBuilder.ApplyConfiguration(new EmployeeConfiguration());
             modelBuilder.ApplyConfiguration(new ExpressionDefaultConfiguration());
             modelBuilder.ApplyConfiguration(new FlightConfiguration());
+            modelBuilder.ApplyConfiguration(new FulfilmentOrderConfiguration());
             modelBuilder.ApplyConfiguration(new IndexTestConfiguration());
             modelBuilder.ApplyConfiguration(new OrderStatusConfiguration());
             modelBuilder.ApplyConfiguration(new ParentCompositeConfiguration());
@@ -411,6 +414,7 @@ namespace Efrpg.MySql
         public DbSet<Employee> Employees { get; set; } = null!; // Employee
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } = null!; // ExpressionDefault
         public DbSet<Flight> Flights { get; set; } = null!; // Flight
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } = null!; // FulfilmentOrder
         public DbSet<IndexTest> IndexTests { get; set; } = null!; // IndexTest
         public DbSet<OrderStatus> OrderStatus { get; set; } = null!; // OrderStatus
         public DbSet<ParentComposite> ParentComposites { get; set; } = null!; // ParentComposite
@@ -440,6 +444,7 @@ namespace Efrpg.MySql
             Employees = new FakeDbSet<Employee>("Id");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             Flights = new FakeDbSet<Flight>("Id");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             IndexTests = new FakeDbSet<IndexTest>("Id");
             OrderStatus = new FakeDbSet<OrderStatus>("Id");
             ParentComposites = new FakeDbSet<ParentComposite>("KeyPartOne", "KeyPartTwo");
@@ -1992,6 +1997,42 @@ namespace Efrpg.MySql
         public virtual Airport DepartureAirport { get; set; } = null!; // FK_Flight_Departure
     }
 
+    // FulfilmentOrder
+    /// <summary>
+    /// Check constraints and a descending index key column
+    /// </summary>
+    [Table("FulfilmentOrder", Schema = "EfrpgTest")]
+    [Comment(@"Check constraints and a descending index key column")]
+    public class FulfilmentOrder
+    {
+        [Key, Column(Order = 1)]
+        [Required]
+        [Display(Name = "Id")]
+        public int Id { get; set; } // Id (Primary key)
+
+        [Required]
+        [Display(Name = "Customer ID")]
+        public int CustomerId { get; set; } // CustomerId
+
+        [Required]
+        [Display(Name = "Created at")]
+        public DateTime CreatedAt { get; set; } // CreatedAt
+
+        [Display(Name = "Shipped at")]
+        public DateTime? ShippedAt { get; set; } // ShippedAt
+
+        [MaxLength(10)]
+        [StringLength(10)]
+        [Required(AllowEmptyStrings = true)]
+        [Display(Name = "State")]
+        [Unicode(false)]
+        public string State { get; set; } = null!; // State (length: 10)
+
+        [Required]
+        [Display(Name = "Quantity")]
+        public int Quantity { get; set; } // Quantity
+    }
+
     // IndexTest
     /// <summary>
     /// Prefix index, fulltext index, check constraint and a zerofill column
@@ -2683,6 +2724,24 @@ namespace Efrpg.MySql
 
             builder.HasIndex(x => x.ArrivalAirportId, "FK_Flight_Arrival");
             builder.HasIndex(x => x.DepartureAirportId, "FK_Flight_Departure");
+        }
+    }
+
+    // FulfilmentOrder
+    public class FulfilmentOrderConfiguration : IEntityTypeConfiguration<FulfilmentOrder>
+    {
+        public void Configure(EntityTypeBuilder<FulfilmentOrder> builder)
+        {
+            builder.HasKey(x => x.Id).HasName("PRIMARY");
+
+            builder.Property(x => x.Id).HasColumnName(@"Id").HasColumnType("int").ValueGeneratedOnAdd();
+            builder.Property(x => x.CustomerId).HasColumnName(@"CustomerId").HasColumnType("int");
+            builder.Property(x => x.CreatedAt).HasColumnName(@"CreatedAt").HasColumnType("datetime");
+            builder.Property(x => x.ShippedAt).HasColumnName(@"ShippedAt").HasColumnType("datetime").IsRequired(false);
+            builder.Property(x => x.State).HasColumnName(@"State").HasColumnType("varchar(10)");
+            builder.Property(x => x.Quantity).HasColumnName(@"Quantity").HasColumnType("int");
+
+            builder.HasIndex(x => new { x.CustomerId, x.CreatedAt }, "IX_FulfilmentOrder_Customer_Created").IsDescending(false, true);
         }
     }
 

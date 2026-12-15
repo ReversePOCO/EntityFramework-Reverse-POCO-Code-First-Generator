@@ -189,6 +189,35 @@ namespace Generator.Tests.Integration
             CompareAgainstTestComparison(filename);
         }
 
+        /// <summary>
+        ///     #906, #908, #909: FulfilmentOrder carries CHECK constraints, a descending index key column and, where the
+        ///     database has them, a partial index. With GenerateCheckConstraints on, its configuration must state all of
+        ///     them, or a migration built from the model would leave them out.
+        /// </summary>
+        [Test]
+        [NonParallelizable]
+        public void FulfilmentOrder()
+        {
+            // Arrange
+            SetupSqlServer("EfrpgTest", "MyDbContext", "EfrpgTestDbContext", TemplateType.EfCore8);
+            Settings.Enumerations = new List<EnumerationSettings>();
+            Settings.GenerateSeparateFiles = false;
+            Settings.UseMappingTables = false;
+            Settings.AddUnitTestingDbContext = false;
+            Settings.GenerateCheckConstraints = true;
+
+            FilterSettings.SchemaFilters.Add(new RegexIncludeFilter("dbo.*"));
+            FilterSettings.TableFilters.Add(new RegexIncludeFilter("^FulfilmentOrder$"));
+            FilterSettings.StoredProcedureFilters.Add(new RegexIncludeFilter("^$")); // exclude all stored procedures and functions
+
+            // Act
+            const string filename = "FulfilmentOrder";
+            Run(filename, ".V9FulfilmentOrder", null);
+
+            // Assert
+            CompareAgainstTestComparison(filename);
+        }
+
         [Test]
         [NonParallelizable]
         [TestCase(TemplateType.EfCore8, ".V9SpacedTvf",   false)]

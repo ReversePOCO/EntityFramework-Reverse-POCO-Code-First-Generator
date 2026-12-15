@@ -1,10 +1,12 @@
 ﻿using System;
 using Efrpg;
 using Efrpg.FileManagement;
+using Efrpg.Filtering;
 using Efrpg.Templates;
 using Generator.Tests.Common;
 using Microsoft.Data.Sqlite;
 using NUnit.Framework;
+using System.Collections.Generic;
 using System.IO;
 
 namespace Generator.Tests.Integration
@@ -112,6 +114,22 @@ CREATE TABLE StringDefaultEscaping
     QuoteThenBackslash TEXT NOT NULL DEFAULT '""quoted""\'
 );
 
+-- CHECK constraints, a descending index key column and a partial index (#906, #908, #909). The Quantity check is
+-- written on its column with no name, which only SQLite allows; the template names it CK_FulfilmentOrder_1.
+CREATE TABLE FulfilmentOrder
+(
+    Id         INTEGER PRIMARY KEY,
+    CustomerId INTEGER  NOT NULL,
+    CreatedAt  DATETIME NOT NULL,
+    ShippedAt  DATETIME NULL,
+    State      TEXT     NOT NULL,
+    Quantity   INTEGER  NOT NULL CHECK (Quantity > 0),
+    CONSTRAINT CK_FulfilmentOrder_State CHECK (State IN ('NEW', 'PICKING', 'SHIPPED'))
+);
+
+CREATE INDEX IX_FulfilmentOrder_Customer_Created ON FulfilmentOrder (CustomerId, CreatedAt DESC);
+CREATE INDEX IX_FulfilmentOrder_ShippedAt ON FulfilmentOrder (ShippedAt) WHERE ShippedAt IS NOT NULL;
+
 CREATE INDEX [IX_Efrpg] ON [Efrpg] ([TEXT3]);
 CREATE INDEX [IX_Efrpg_Composite] ON [Efrpg] (int1, int2);
 
@@ -155,6 +173,34 @@ VALUES (1, 1, 3),
 
             // Assert
             CompareAgainstTestComparison("EfrpgTest");
+        }
+
+        /// <summary>
+        ///     #906, #908, #909: FulfilmentOrder carries CHECK constraints, a descending index key column and a partial
+        ///     index. With GenerateCheckConstraints on, its configuration must state all of them, or a migration built
+        ///     from the model would leave them out.
+        /// </summary>
+        [Test]
+        public void FulfilmentOrder()
+        {
+            // Arrange
+            SetupDatabase("MyDbContext", "MyDbContext", TemplateType.EfCore8);
+            Settings.ConnectionString = ConnectionString;
+            Settings.DatabaseType = DatabaseType.SQLite;
+            Settings.Enumerations = new List<EnumerationSettings>();
+            Settings.GenerateSeparateFiles = false;
+            Settings.UseMappingTables = false;
+            Settings.AddUnitTestingDbContext = false;
+            Settings.GenerateCheckConstraints = true;
+
+            FilterSettings.TableFilters.Add(new RegexIncludeFilter("^FulfilmentOrder$"));
+
+            // Act
+            const string filename = "FulfilmentOrder";
+            Run(filename, ".SQLite", null);
+
+            // Assert
+            CompareAgainstTestComparison(filename);
         }
     }
 }

@@ -25,6 +25,7 @@ namespace Efrpg
         public bool RemoveTable;
         public bool IsMemoryOptimised;
         public RawTemporalTable Temporal; // Set when this is a SQL Server system-versioned temporal table
+        public List<RawCheckConstraint> CheckConstraints = new List<RawCheckConstraint>();
         public string AdditionalComment;
         public string PluralNameOverride;
         public string DbSetModifier = "public";

@@ -24,6 +24,7 @@ namespace Efrpg.Readers
         public List<RawMemoryOptimisedTable> MemoryOptimisedTables { get; set; } = new List<RawMemoryOptimisedTable>();
         public List<RawExtendedProperty>     ExtendedProperties    { get; set; } = new List<RawExtendedProperty>();
         public List<RawTemporalTable>        TemporalTables        { get; set; } = new List<RawTemporalTable>();
+        public List<RawCheckConstraint>      CheckConstraints      { get; set; } = new List<RawCheckConstraint>();
 
         public bool HasErrors => Errors.Any();
     }

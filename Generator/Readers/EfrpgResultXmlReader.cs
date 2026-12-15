@@ -52,6 +52,7 @@ namespace Efrpg.Readers
             result.Triggers              = Rows(root, "Triggers",             ReadTrigger);
             result.MemoryOptimisedTables = Rows(root, "MemoryOptimisedTables",ReadMemoryOptimisedTable);
             result.TemporalTables        = Rows(root, "TemporalTables",       ReadTemporalTable); // Absent from older tools, which reads as no temporal tables
+            result.CheckConstraints      = Rows(root, "CheckConstraints",     ReadCheckConstraint); // Absent before schema version 5, which reads as no check constraints
             result.StoredProcedures      = Rows(root, "StoredProcedures",     ReadStoredProcedure);
             result.Errors                = Rows(root, "Errors",               ReadError);
 
@@ -126,7 +127,8 @@ namespace Efrpg.Readers
                 Byt(e, "keyOrdinal"), Str(e, "columnName"), Int(e, "columnCount"),
                 Bool(e, "isUnique"), Bool(e, "isPrimaryKey"),
                 Bool(e, "isUniqueConstraint"), Bool(e, "isClustered"),
-                Str(e, "filterDefinition"), Str(e, "includedColumns")
+                Str(e, "filterDefinition"), Str(e, "includedColumns"),
+                Bool(e, "isDescending") // Absent before schema version 5, which reads as ascending
             );
         }
 
@@ -170,6 +172,11 @@ namespace Efrpg.Readers
                 Str(e, "historySchemaName"), Str(e, "historyTableName"),
                 Str(e, "periodStartColumn"), Str(e, "periodEndColumn")
             );
+        }
+
+        private static RawCheckConstraint ReadCheckConstraint(XElement e)
+        {
+            return new RawCheckConstraint(Str(e, "schemaName"), Str(e, "tableName"), Str(e, "constraintName"), Str(e, "definition"));
         }
 
         private static RawStoredProcedure ReadStoredProcedure(XElement e)

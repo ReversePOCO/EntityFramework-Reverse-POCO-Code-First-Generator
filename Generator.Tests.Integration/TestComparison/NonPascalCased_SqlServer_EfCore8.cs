@@ -86,6 +86,7 @@ namespace Efrpg.V4TestE8
         DbSet<footer> footers { get; set; } // footer
         DbSet<ForeignKeyIsNotEnforced> ForeignKeyIsNotEnforceds { get; set; } // ForeignKeyIsNotEnforced
         DbSet<ForeignKeyIsNotEnforcedItem> ForeignKeyIsNotEnforcedItems { get; set; } // ForeignKeyIsNotEnforcedItem
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         DbSet<HasPrincipalKeyTestChild> HasPrincipalKeyTestChilds { get; set; } // HasPrincipalKeyTestChild
         DbSet<HasPrincipalKeyTestParent> HasPrincipalKeyTestParents { get; set; } // HasPrincipalKeyTestParent
         DbSet<header> headers { get; set; } // header
@@ -469,6 +470,7 @@ namespace Efrpg.V4TestE8
         public DbSet<footer> footers { get; set; } // footer
         public DbSet<ForeignKeyIsNotEnforced> ForeignKeyIsNotEnforceds { get; set; } // ForeignKeyIsNotEnforced
         public DbSet<ForeignKeyIsNotEnforcedItem> ForeignKeyIsNotEnforcedItems { get; set; } // ForeignKeyIsNotEnforcedItem
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // FulfilmentOrder
         public DbSet<HasPrincipalKeyTestChild> HasPrincipalKeyTestChilds { get; set; } // HasPrincipalKeyTestChild
         public DbSet<HasPrincipalKeyTestParent> HasPrincipalKeyTestParents { get; set; } // HasPrincipalKeyTestParent
         public DbSet<header> headers { get; set; } // header
@@ -617,6 +619,7 @@ namespace Efrpg.V4TestE8
             modelBuilder.ApplyConfiguration(new footerConfiguration());
             modelBuilder.ApplyConfiguration(new ForeignKeyIsNotEnforcedConfiguration());
             modelBuilder.ApplyConfiguration(new ForeignKeyIsNotEnforcedItemConfiguration());
+            modelBuilder.ApplyConfiguration(new FulfilmentOrderConfiguration());
             modelBuilder.ApplyConfiguration(new HasPrincipalKeyTestChildConfiguration());
             modelBuilder.ApplyConfiguration(new HasPrincipalKeyTestParentConfiguration());
             modelBuilder.ApplyConfiguration(new headerConfiguration());
@@ -2599,6 +2602,7 @@ namespace Efrpg.V4TestE8
         public DbSet<footer> footers { get; set; } = null!; // footer
         public DbSet<ForeignKeyIsNotEnforced> ForeignKeyIsNotEnforceds { get; set; } = null!; // ForeignKeyIsNotEnforced
         public DbSet<ForeignKeyIsNotEnforcedItem> ForeignKeyIsNotEnforcedItems { get; set; } = null!; // ForeignKeyIsNotEnforcedItem
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } = null!; // FulfilmentOrder
         public DbSet<HasPrincipalKeyTestChild> HasPrincipalKeyTestChilds { get; set; } = null!; // HasPrincipalKeyTestChild
         public DbSet<HasPrincipalKeyTestParent> HasPrincipalKeyTestParents { get; set; } = null!; // HasPrincipalKeyTestParent
         public DbSet<header> headers { get; set; } = null!; // header
@@ -2723,6 +2727,7 @@ namespace Efrpg.V4TestE8
             footers = new FakeDbSet<footer>("ID");
             ForeignKeyIsNotEnforceds = new FakeDbSet<ForeignKeyIsNotEnforced>("id");
             ForeignKeyIsNotEnforcedItems = new FakeDbSet<ForeignKeyIsNotEnforcedItem>("id");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             HasPrincipalKeyTestChilds = new FakeDbSet<HasPrincipalKeyTestChild>("Id");
             HasPrincipalKeyTestParents = new FakeDbSet<HasPrincipalKeyTestParent>("Id");
             headers = new FakeDbSet<header>("ID", "anotherID");
@@ -5481,6 +5486,17 @@ namespace Efrpg.V4TestE8
         public virtual ForeignKeyIsNotEnforced ForeignKeyIsNotEnforced_null_value { get; set; } // FK_ForeignKeyIsNotEnforcedItem_null_notnull
     }
 
+    // FulfilmentOrder
+    public class FulfilmentOrder
+    {
+        public int Id { get; set; } // Id (Primary key)
+        public int CustomerId { get; set; } // CustomerId
+        public DateTime CreatedAt { get; set; } // CreatedAt
+        public DateTime? ShippedAt { get; set; } // ShippedAt
+        public string State { get; set; } = null!; // State (length: 10)
+        public int Quantity { get; set; } // Quantity
+    }
+
     // HasPrincipalKeyTestChild
     public class HasPrincipalKeyTestChild
     {
@@ -7295,6 +7311,26 @@ namespace Efrpg.V4TestE8
 
             builder.HasIndex(x => x.not_null_value, "UQ_ForeignKeyIsNotEnforcedItem_not_null_value").IsUnique();
             builder.HasIndex(x => x.null_value, "UQ_ForeignKeyIsNotEnforcedItem_null_value").IsUnique();
+        }
+    }
+
+    // FulfilmentOrder
+    public class FulfilmentOrderConfiguration : IEntityTypeConfiguration<FulfilmentOrder>
+    {
+        public void Configure(EntityTypeBuilder<FulfilmentOrder> builder)
+        {
+            builder.ToTable("FulfilmentOrder", "dbo");
+            builder.HasKey(x => x.Id).HasName("PK_FulfilmentOrder").IsClustered();
+
+            builder.Property(x => x.Id).HasColumnName(@"Id").HasColumnType("int").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
+            builder.Property(x => x.CustomerId).HasColumnName(@"CustomerId").HasColumnType("int").IsRequired();
+            builder.Property(x => x.CreatedAt).HasColumnName(@"CreatedAt").HasColumnType("datetime2").IsRequired();
+            builder.Property(x => x.ShippedAt).HasColumnName(@"ShippedAt").HasColumnType("datetime2").IsRequired(false);
+            builder.Property(x => x.State).HasColumnName(@"State").HasColumnType("varchar(10)").IsRequired().IsUnicode(false).HasMaxLength(10);
+            builder.Property(x => x.Quantity).HasColumnName(@"Quantity").HasColumnType("int").IsRequired();
+
+            builder.HasIndex(x => new { x.CustomerId, x.CreatedAt }, "IX_FulfilmentOrder_Customer_Created").IsDescending(false, true);
+            builder.HasIndex(x => x.ShippedAt, "IX_FulfilmentOrder_ShippedAt").HasFilter(@"([ShippedAt] IS NOT NULL)");
         }
     }
 

@@ -334,6 +334,10 @@ namespace Efrpg.Generators
                 if (indexesForName.All(x => x.IsUnique) || indexesForName.All(x => x.IsUniqueConstraint))
                     sb.Append(".IsUnique()");
 
+                // One value per key column, in key order. A bare IsDescending() would mean every column is descending.
+                if (indexesForName.Any(x => x.IsDescending))
+                    sb.AppendFormat(".IsDescending({0})", string.Join(", ", indexesForName.Select(x => x.IsDescending ? "true" : "false")));
+
                 if (Settings.DatabaseType == DatabaseType.SqlServer && indexesForName.All(x => x.IsClustered))
                     sb.Append(isEfCore8Plus ? ".IsClustered()" : ".ForSqlServerIsClustered()");
 

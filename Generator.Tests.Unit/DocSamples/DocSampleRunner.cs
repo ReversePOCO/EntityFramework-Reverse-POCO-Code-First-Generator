@@ -254,7 +254,10 @@ namespace Generator.Tests.Unit.DocSamples
             Extras,
 
             /// <summary>A system-versioned temporal table and its history table.</summary>
-            Temporal
+            Temporal,
+
+            /// <summary>A table with CHECK constraints.</summary>
+            Check
         }
 
         private static EfrpgResult LoadSchema(Schema schema)
@@ -271,6 +274,7 @@ namespace Generator.Tests.Unit.DocSamples
         {
             var filename = schema == Schema.Extras   ? "DocSampleExtrasSchema.xml"
                          : schema == Schema.Temporal ? "DocSampleTemporalSchema.xml"
+                         : schema == Schema.Check    ? "DocSampleCheckSchema.xml"
                          : "DocSampleSchema.xml";
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DocSamples", filename);
         }
@@ -345,6 +349,7 @@ namespace Generator.Tests.Unit.DocSamples
             Settings.IncludeGeneratorVersionInCode          = false;
             Settings.TrimCharFields                         = false;
             Settings.UseTemporalTables                      = true;
+            Settings.GenerateCheckConstraints               = false;
             Settings.IncludeFieldNameConstants              = false;
             Settings.UsePropertiesForStoredProcResultSets   = false;
             Settings.MergeMultipleStoredProcModelsIfAllSame = true;

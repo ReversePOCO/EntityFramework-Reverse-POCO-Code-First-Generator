@@ -43,6 +43,7 @@
   "ForeignKeyAnnotationsProcessing": "Settings.ForeignKeyAnnotationsProcessing",
   "ForeignKeyFilterFunc": "Settings.ForeignKeyFilterFunc",
   "ForeignKeyName": "Settings.ForeignKeyName",
+  "GenerateCheckConstraints": "Settings.GenerateCheckConstraints",
   "GenerateHasDefaultValueSql": "Settings.GenerateHasDefaultValueSql",
   "GenerateSeparateFiles": "Settings.GenerateSeparateFiles",
   "HiLoSequences": "Settings.ColumnIdentity#settingshilosequences",

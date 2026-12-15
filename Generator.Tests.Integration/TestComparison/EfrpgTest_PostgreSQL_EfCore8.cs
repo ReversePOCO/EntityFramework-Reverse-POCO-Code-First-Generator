@@ -53,6 +53,7 @@ namespace Efrpg.PostgreSQL
         DbSet<Employee> Employees { get; set; } // employee
         DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // expression_default
         DbSet<Flight> Flights { get; set; } // flight
+        DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // fulfilment_order
         DbSet<HarishChild> HarishChilds { get; set; } // harish_child
         DbSet<HarishParent> HarishParents { get; set; } // harish_parent
         DbSet<IdentityAlway> IdentityAlways { get; set; } // identity_always
@@ -182,6 +183,7 @@ namespace Efrpg.PostgreSQL
         public DbSet<Employee> Employees { get; set; } // employee
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } // expression_default
         public DbSet<Flight> Flights { get; set; } // flight
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } // fulfilment_order
         public DbSet<HarishChild> HarishChilds { get; set; } // harish_child
         public DbSet<HarishParent> HarishParents { get; set; } // harish_parent
         public DbSet<IdentityAlway> IdentityAlways { get; set; } // identity_always
@@ -251,6 +253,7 @@ namespace Efrpg.PostgreSQL
             modelBuilder.ApplyConfiguration(new EmployeeConfiguration());
             modelBuilder.ApplyConfiguration(new ExpressionDefaultConfiguration());
             modelBuilder.ApplyConfiguration(new FlightConfiguration());
+            modelBuilder.ApplyConfiguration(new FulfilmentOrderConfiguration());
             modelBuilder.ApplyConfiguration(new HarishChildConfiguration());
             modelBuilder.ApplyConfiguration(new HarishParentConfiguration());
             modelBuilder.ApplyConfiguration(new IdentityAlwayConfiguration());
@@ -458,6 +461,7 @@ namespace Efrpg.PostgreSQL
         public DbSet<Employee> Employees { get; set; } = null!; // employee
         public DbSet<ExpressionDefault> ExpressionDefaults { get; set; } = null!; // expression_default
         public DbSet<Flight> Flights { get; set; } = null!; // flight
+        public DbSet<FulfilmentOrder> FulfilmentOrders { get; set; } = null!; // fulfilment_order
         public DbSet<HarishChild> HarishChilds { get; set; } = null!; // harish_child
         public DbSet<HarishParent> HarishParents { get; set; } = null!; // harish_parent
         public DbSet<IdentityAlway> IdentityAlways { get; set; } = null!; // identity_always
@@ -508,6 +512,7 @@ namespace Efrpg.PostgreSQL
             Employees = new FakeDbSet<Employee>("EmployeeId");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             Flights = new FakeDbSet<Flight>("FlightId");
+            FulfilmentOrders = new FakeDbSet<FulfilmentOrder>("Id");
             HarishChilds = new FakeDbSet<HarishChild>("Id");
             HarishParents = new FakeDbSet<HarishParent>("Id");
             IdentityAlways = new FakeDbSet<IdentityAlway>("Id");
@@ -1888,6 +1893,17 @@ namespace Efrpg.PostgreSQL
         public virtual Airport DepartureAirport { get; set; } = null!; // fk_flight_departure
     }
 
+    // fulfilment_order
+    public class FulfilmentOrder
+    {
+        public int Id { get; set; } // id (Primary key)
+        public int CustomerId { get; set; } // customer_id
+        public DateTime CreatedAt { get; set; } // created_at
+        public DateTime? ShippedAt { get; set; } // shipped_at
+        public string State { get; set; } = null!; // state (length: 10)
+        public int Quantity { get; set; } // quantity
+    }
+
     // harish_child
     public class HarishChild
     {
@@ -2558,6 +2574,26 @@ namespace Efrpg.PostgreSQL
         }
     }
 
+    // fulfilment_order
+    public class FulfilmentOrderConfiguration : IEntityTypeConfiguration<FulfilmentOrder>
+    {
+        public void Configure(EntityTypeBuilder<FulfilmentOrder> builder)
+        {
+            builder.ToTable("fulfilment_order", "public");
+            builder.HasKey(x => x.Id).HasName("fulfilment_order_pkey");
+
+            builder.Property(x => x.Id).HasColumnName(@"id").HasColumnType("integer").IsRequired().ValueGeneratedOnAdd().UseIdentityColumn();
+            builder.Property(x => x.CustomerId).HasColumnName(@"customer_id").HasColumnType("integer").IsRequired();
+            builder.Property(x => x.CreatedAt).HasColumnName(@"created_at").HasColumnType("timestamp without time zone").IsRequired();
+            builder.Property(x => x.ShippedAt).HasColumnName(@"shipped_at").HasColumnType("timestamp without time zone").IsRequired(false);
+            builder.Property(x => x.State).HasColumnName(@"state").HasColumnType("character varying(10)").IsRequired().HasMaxLength(10);
+            builder.Property(x => x.Quantity).HasColumnName(@"quantity").HasColumnType("integer").IsRequired();
+
+            builder.HasIndex(x => new { x.CustomerId, x.CreatedAt }, "ix_fulfilment_order_customer_created").IsDescending(false, true);
+            builder.HasIndex(x => x.ShippedAt, "ix_fulfilment_order_shipped_at").HasFilter(@"(shipped_at IS NOT NULL)");
+        }
+    }
+
     // harish_child
     public class HarishChildConfiguration : IEntityTypeConfiguration<HarishChild>
     {
@@ -2627,7 +2663,7 @@ namespace Efrpg.PostgreSQL
             builder.Property(x => x.A).HasColumnName(@"a").HasColumnType("integer").IsRequired();
             builder.Property(x => x.B).HasColumnName(@"b").HasColumnType("integer").IsRequired();
 
-            builder.HasIndex(x => x.A, "ix_index_test_live");
+            builder.HasIndex(x => x.A, "ix_index_test_live").HasFilter(@"(is_deleted = false)");
             builder.HasIndex(x => x.UniqueCol, "uq_index_test_unique_col").IsUnique();
             builder.HasIndex(x => new { x.A, x.B }, "ux_index_test_a_b").IsUnique();
         }

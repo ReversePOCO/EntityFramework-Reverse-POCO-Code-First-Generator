@@ -165,6 +165,8 @@
     <Compile Include="SettingsResetTests.cs" />
     <Compile Include="VsixItemTemplateTests.cs" />
     <Compile Include="PartialUniqueIndexTests.cs" />
+    <Compile Include="IndexSortOrderTests.cs" />
+    <Compile Include="CheckConstraintTests.cs" />
     <Compile Include="PluralisationTests.cs" />
     <Compile Include="ProjectNamespaceTests.cs" />
     <Compile Include="DecimalPrecisionTests.cs" />
@@ -228,6 +230,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="DocSamples\DocSampleTemporalSchema.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="DocSamples\DocSampleCheckSchema.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="DocSamples\DocSampleCheckSchema.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

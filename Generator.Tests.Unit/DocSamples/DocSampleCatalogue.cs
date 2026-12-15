@@ -285,6 +285,8 @@ namespace Generator.Tests.Unit.DocSamples
                 { "UseTemporalTables/false",         () => Temporal(() => Settings.UseTemporalTables = false, "class DepartmentConfiguration") },
                 { "UseTemporalTables/outline-true",  () => Outline(DocSampleRunner.Generate(DocSampleRunner.Schema.Temporal, () => Settings.UseTemporalTables = true)) },
                 { "UseTemporalTables/outline-false", () => Outline(DocSampleRunner.Generate(DocSampleRunner.Schema.Temporal, () => Settings.UseTemporalTables = false)) },
+                { "GenerateCheckConstraints/false",  () => Section(DocSampleRunner.Generate(DocSampleRunner.Schema.Check, () => Settings.GenerateCheckConstraints = false), "class ShipmentConfiguration") },
+                { "GenerateCheckConstraints/true",   () => Section(DocSampleRunner.Generate(DocSampleRunner.Schema.Check, () => Settings.GenerateCheckConstraints = true),  "class ShipmentConfiguration") },
 
                 // ---- Compared-with-the-Microsoft-scaffolder -------------------------------------------------
                 { "Comparison/stored-procedure-model",  () => Dedent(Extras(() => FilterSettings.IncludeStoredProcedures = true, "class GetStudentsByCourseReturnModel")) },

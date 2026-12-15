@@ -60,6 +60,7 @@ Entities\FkTest_SmallDecimalTestAttribute.cs
 Entities\Footer.cs
 Entities\ForeignKeyIsNotEnforced.cs
 Entities\ForeignKeyIsNotEnforcedItem.cs
+Entities\FulfilmentOrder.cs
 Entities\HasPrincipalKeyTestChild.cs
 Entities\HasPrincipalKeyTestParent.cs
 Entities\Header.cs
@@ -182,6 +183,7 @@ Configuration\FkTest_SmallDecimalTestAttributeConfiguration.cs
 Configuration\FooterConfiguration.cs
 Configuration\ForeignKeyIsNotEnforcedConfiguration.cs
 Configuration\ForeignKeyIsNotEnforcedItemConfiguration.cs
+Configuration\FulfilmentOrderConfiguration.cs
 Configuration\HasPrincipalKeyTestChildConfiguration.cs
 Configuration\HasPrincipalKeyTestParentConfiguration.cs
 Configuration\HeaderConfiguration.cs
