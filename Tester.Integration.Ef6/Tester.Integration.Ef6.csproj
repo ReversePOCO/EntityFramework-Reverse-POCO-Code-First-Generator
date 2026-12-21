@@ -90,6 +90,7 @@
     </Compile>
     <Compile Include="EfrpgContextTests.cs" />
     <Compile Include="FakeContextTests.cs" />
+    <Compile Include="FakeDbSetTests.cs" />
     <Compile Include="Northwind.cs">
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
