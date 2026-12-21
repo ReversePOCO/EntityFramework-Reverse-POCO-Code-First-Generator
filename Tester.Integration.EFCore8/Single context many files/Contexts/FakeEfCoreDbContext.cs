@@ -322,16 +322,25 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         public DbSet<TEntity> Set<TEntity>() where TEntity : class
         {
-            var property = _dbSetProperties.GetOrAdd(
-                (GetType(), typeof(TEntity)),
+            var property = DbSetProperty(typeof(TEntity));
+            if (property == null)
+                throw NotPartOfThisContext(typeof(TEntity));
+
+            return (DbSet<TEntity>) property.GetValue(this)!;
+        }
+
+        private PropertyInfo? DbSetProperty(Type entityType)
+        {
+            return _dbSetProperties.GetOrAdd(
+                (GetType(), entityType),
                 key => key.ContextType
                     .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                     .FirstOrDefault(x => x.PropertyType == typeof(DbSet<>).MakeGenericType(key.EntityType)));
+        }
 
-            if (property == null)
-                throw new InvalidOperationException("Cannot find a DbSet<" + typeof(TEntity).Name + "> on " + GetType().Name + ". The entity type is not part of this context.");
-
-            return (DbSet<TEntity>) property.GetValue(this)!;
+        private InvalidOperationException NotPartOfThisContext(Type entityType)
+        {
+            return new InvalidOperationException("Cannot find a DbSet<" + entityType.Name + "> on " + GetType().Name + ". The entity type is not part of this context.");
         }
 
         public override string? ToString()
@@ -339,67 +348,151 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             return GetType().Name;
         }
 
+        // The members below pass the call on to the DbSet for the entity. Those that take the entity as object, or its
+        // type as a Type, find that DbSet at run time, and try the base types too, so that a lazy loading proxy or a class
+        // derived from an entity lands in the DbSet its base type is declared with.
+        // Anything returning an EntityEntry returns null, as FakeDbSet does: an EntityEntry cannot be created without a
+        // real DbContext behind it. For the same reason Entry() is not implemented.
+        private IFakeDbSetAdapter AdapterFor(object entity)
+        {
+            if (entity == null) throw new ArgumentNullException("entity");
+            return AdapterFor(entity.GetType());
+        }
+
+        private IFakeDbSetAdapter AdapterFor(Type entityType)
+        {
+            if (entityType == null) throw new ArgumentNullException("entityType");
+
+            for (Type? type = entityType; type != null && type.IsClass && type != typeof(object); type = type.BaseType)
+            {
+                var property = DbSetProperty(type);
+                if (property != null)
+                    return (IFakeDbSetAdapter) Activator.CreateInstance(typeof(FakeDbSetAdapter<>).MakeGenericType(type), property.GetValue(this))!;
+            }
+
+            throw NotPartOfThisContext(entityType);
+        }
+
+        private interface IFakeDbSetAdapter
+        {
+            EntityEntry Add(object entity);
+            EntityEntry Attach(object entity);
+            EntityEntry Remove(object entity);
+            EntityEntry Update(object entity);
+            object? Find(object?[]? keyValues);
+            ValueTask<object?> FindAsync(object?[]? keyValues);
+            ValueTask<object?> FindAsync(object?[]? keyValues, CancellationToken cancellationToken);
+        }
+
+        private sealed class FakeDbSetAdapter<TEntity> : IFakeDbSetAdapter where TEntity : class
+        {
+            private readonly DbSet<TEntity> _set;
+
+            public FakeDbSetAdapter(DbSet<TEntity> set)
+            {
+                _set = set;
+            }
+
+            public EntityEntry Add(object entity)
+            {
+                return _set.Add((TEntity) entity);
+            }
+
+            public EntityEntry Attach(object entity)
+            {
+                return _set.Attach((TEntity) entity);
+            }
+
+            public EntityEntry Remove(object entity)
+            {
+                return _set.Remove((TEntity) entity);
+            }
+
+            public EntityEntry Update(object entity)
+            {
+                return _set.Update((TEntity) entity);
+            }
+
+            public object? Find(object?[]? keyValues)
+            {
+                return _set.Find(keyValues);
+            }
+
+            public async ValueTask<object?> FindAsync(object?[]? keyValues)
+            {
+                return await _set.FindAsync(keyValues);
+            }
+
+            public async ValueTask<object?> FindAsync(object?[]? keyValues, CancellationToken cancellationToken)
+            {
+                return await _set.FindAsync(keyValues, cancellationToken);
+            }
+        }
+
         public virtual EntityEntry Add(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Add(entity);
         }
 
         public virtual EntityEntry<TEntity> Add<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Add(entity);
         }
 
         public virtual Task AddRangeAsync(params object[] entities)
         {
-            throw new NotImplementedException();
+            AddRange(entities);
+            return Task.CompletedTask;
         }
 
-        public virtual async Task AddRangeAsync(IEnumerable<object> entities, CancellationToken cancellationToken = default)
+        public virtual Task AddRangeAsync(IEnumerable<object> entities, CancellationToken cancellationToken = default)
         {
-            await Task.CompletedTask;
-            throw new NotImplementedException();
+            AddRange(entities);
+            return Task.CompletedTask;
         }
 
-        public virtual async ValueTask<EntityEntry<TEntity>> AddAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : class
+        public virtual ValueTask<EntityEntry<TEntity>> AddAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : class
         {
-            await Task.CompletedTask;
-            throw new NotImplementedException();
+            return Set<TEntity>().AddAsync(entity, cancellationToken);
         }
 
-        public virtual async ValueTask<EntityEntry> AddAsync(object entity, CancellationToken cancellationToken = default)
+        public virtual ValueTask<EntityEntry> AddAsync(object entity, CancellationToken cancellationToken = default)
         {
-            await Task.CompletedTask;
-            throw new NotImplementedException();
+            return new ValueTask<EntityEntry>(Add(entity));
         }
 
         public virtual void AddRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Add(entity);
         }
 
         public virtual void AddRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            AddRange((IEnumerable<object>) entities);
         }
 
         public virtual EntityEntry Attach(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Attach(entity);
         }
 
         public virtual EntityEntry<TEntity> Attach<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Attach(entity);
         }
 
         public virtual void AttachRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Attach(entity);
         }
 
         public virtual void AttachRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            AttachRange((IEnumerable<object>) entities);
         }
 
         public virtual EntityEntry Entry(object entity)
@@ -414,72 +507,76 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         public virtual TEntity? Find<TEntity>(params object?[]? keyValues) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Find(keyValues);
         }
 
         public virtual ValueTask<TEntity?> FindAsync<TEntity>(object?[]? keyValues, CancellationToken cancellationToken) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().FindAsync(keyValues, cancellationToken);
         }
 
         public virtual ValueTask<TEntity?> FindAsync<TEntity>(params object?[]? keyValues) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().FindAsync(keyValues);
         }
 
         public virtual ValueTask<object?> FindAsync(Type entityType, object?[]? keyValues, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entityType).FindAsync(keyValues, cancellationToken);
         }
 
         public virtual ValueTask<object?> FindAsync(Type entityType, params object?[]? keyValues)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entityType).FindAsync(keyValues);
         }
 
         public virtual object? Find(Type entityType, params object?[]? keyValues)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entityType).Find(keyValues);
         }
 
         public virtual EntityEntry Remove(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Remove(entity);
         }
 
         public virtual EntityEntry<TEntity> Remove<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Remove(entity);
         }
 
         public virtual void RemoveRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Remove(entity);
         }
 
         public virtual void RemoveRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            RemoveRange((IEnumerable<object>) entities);
         }
 
         public virtual EntityEntry Update(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Update(entity);
         }
 
         public virtual EntityEntry<TEntity> Update<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Update(entity);
         }
 
         public virtual void UpdateRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Update(entity);
         }
 
         public virtual void UpdateRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            UpdateRange((IEnumerable<object>) entities);
         }
 
         public virtual IQueryable<TResult> FromExpression<TResult> (Expression<Func<IQueryable<TResult>>> expression)
@@ -490,17 +587,17 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // Stored Procedures
 
-        public int AddTwoValues(int? a = null, int? b = null)
+        public virtual int AddTwoValues(int? a = null, int? b = null)
         {
             return 0;
         }
 
-        public Task<int> AddTwoValuesAsync(int? a = null, int? b = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> AddTwoValuesAsync(int? a = null, int? b = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
-        public int AddTwoValuesWithResult(int? a, int? b, ref int? result, ref int? result2)
+        public virtual int AddTwoValuesWithResult(int? a, int? b, ref int? result, ref int? result2)
         {
             result = default(int);
             result2 = default(int);
@@ -509,17 +606,17 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // AddTwoValuesWithResultAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int Alpha_Overclock(DateTime? parameter = null)
+        public virtual int Alpha_Overclock(DateTime? parameter = null)
         {
             return 0;
         }
 
-        public Task<int> Alpha_OverclockAsync(DateTime? parameter = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> Alpha_OverclockAsync(DateTime? parameter = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
-        public int App_UspCmtUserFsrUpdate(int? userId, int? fsrId, ref int? ufsrId)
+        public virtual int App_UspCmtUserFsrUpdate(int? userId, int? fsrId, ref int? ufsrId)
         {
             ufsrId = default(int);
             return 0;
@@ -528,42 +625,42 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // App_UspCmtUserFsrUpdateAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
         public DbSet<ASimpleExampleReturnModel> ASimpleExampleReturnModel { get; set; } = null!;
-        public List<ASimpleExampleReturnModel> ASimpleExample()
+        public virtual List<ASimpleExampleReturnModel> ASimpleExample()
         {
             int procResult;
             return ASimpleExample(out procResult);
         }
 
-        public List<ASimpleExampleReturnModel> ASimpleExample(out int procResult)
+        public virtual List<ASimpleExampleReturnModel> ASimpleExample(out int procResult)
         {
             procResult = 0;
             return new List<ASimpleExampleReturnModel>();
         }
 
-        public Task<List<ASimpleExampleReturnModel>> ASimpleExampleAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<ASimpleExampleReturnModel>> ASimpleExampleAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(ASimpleExample(out procResult));
         }
 
-        public int Beta_Overclock(DateTime? parameter = null)
+        public virtual int Beta_Overclock(DateTime? parameter = null)
         {
             return 0;
         }
 
-        public Task<int> Beta_OverclockAsync(DateTime? parameter = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> Beta_OverclockAsync(DateTime? parameter = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
         public DbSet<C182Test2ReturnModel> C182Test2ReturnModel { get; set; } = null!;
-        public C182Test2ReturnModel C182Test2(int? flag = 1)
+        public virtual C182Test2ReturnModel C182Test2(int? flag = 1)
         {
             int procResult;
             return C182Test2(flag, out procResult);
         }
 
-        public C182Test2ReturnModel C182Test2(int? flag, out int procResult)
+        public virtual C182Test2ReturnModel C182Test2(int? flag, out int procResult)
         {
             procResult = 0;
             return new C182Test2ReturnModel();
@@ -572,13 +669,13 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // C182Test2Async() cannot be created due to having out parameters, or is relying on the procedure result (C182Test2ReturnModel)
 
         public DbSet<CheckIfApplicationIsCompleteReturnModel> CheckIfApplicationIsCompleteReturnModel { get; set; } = null!;
-        public List<CheckIfApplicationIsCompleteReturnModel> CheckIfApplicationIsComplete(int? applicationId, ref bool? isApplicationComplete)
+        public virtual List<CheckIfApplicationIsCompleteReturnModel> CheckIfApplicationIsComplete(int? applicationId, ref bool? isApplicationComplete)
         {
             int procResult;
             return CheckIfApplicationIsComplete(applicationId, ref isApplicationComplete, out procResult);
         }
 
-        public List<CheckIfApplicationIsCompleteReturnModel> CheckIfApplicationIsComplete(int? applicationId, ref bool? isApplicationComplete, out int procResult)
+        public virtual List<CheckIfApplicationIsCompleteReturnModel> CheckIfApplicationIsComplete(int? applicationId, ref bool? isApplicationComplete, out int procResult)
         {
             isApplicationComplete = default(bool);
             procResult = 0;
@@ -588,44 +685,44 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // CheckIfApplicationIsCompleteAsync() cannot be created due to having out parameters, or is relying on the procedure result (List<CheckIfApplicationIsCompleteReturnModel>)
 
         public DbSet<ColourPivotReturnModel> ColourPivotReturnModel { get; set; } = null!;
-        public List<ColourPivotReturnModel> ColourPivot()
+        public virtual List<ColourPivotReturnModel> ColourPivot()
         {
             int procResult;
             return ColourPivot(out procResult);
         }
 
-        public List<ColourPivotReturnModel> ColourPivot(out int procResult)
+        public virtual List<ColourPivotReturnModel> ColourPivot(out int procResult)
         {
             procResult = 0;
             return new List<ColourPivotReturnModel>();
         }
 
-        public Task<List<ColourPivotReturnModel>> ColourPivotAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<ColourPivotReturnModel>> ColourPivotAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(ColourPivot(out procResult));
         }
 
         public DbSet<ColumnNameAndTypesProcReturnModel> ColumnNameAndTypesProcReturnModel { get; set; } = null!;
-        public List<ColumnNameAndTypesProcReturnModel> ColumnNameAndTypesProc()
+        public virtual List<ColumnNameAndTypesProcReturnModel> ColumnNameAndTypesProc()
         {
             int procResult;
             return ColumnNameAndTypesProc(out procResult);
         }
 
-        public List<ColumnNameAndTypesProcReturnModel> ColumnNameAndTypesProc(out int procResult)
+        public virtual List<ColumnNameAndTypesProcReturnModel> ColumnNameAndTypesProc(out int procResult)
         {
             procResult = 0;
             return new List<ColumnNameAndTypesProcReturnModel>();
         }
 
-        public Task<List<ColumnNameAndTypesProcReturnModel>> ColumnNameAndTypesProcAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<ColumnNameAndTypesProcReturnModel>> ColumnNameAndTypesProcAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(ColumnNameAndTypesProc(out procResult));
         }
 
-        public int ConvertToString(int? someValue, ref string someString)
+        public virtual int ConvertToString(int? someValue, ref string someString)
         {
             someString = default(string);
             return 0;
@@ -634,158 +731,158 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // ConvertToStringAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
         public DbSet<DboProcDataFromFfrsReturnModel> DboProcDataFromFfrsReturnModel { get; set; } = null!;
-        public List<DboProcDataFromFfrsReturnModel> DboProcDataFromFfrs(int? maxId = null)
+        public virtual List<DboProcDataFromFfrsReturnModel> DboProcDataFromFfrs(int? maxId = null)
         {
             int procResult;
             return DboProcDataFromFfrs(maxId, out procResult);
         }
 
-        public List<DboProcDataFromFfrsReturnModel> DboProcDataFromFfrs(int? maxId, out int procResult)
+        public virtual List<DboProcDataFromFfrsReturnModel> DboProcDataFromFfrs(int? maxId, out int procResult)
         {
             procResult = 0;
             return new List<DboProcDataFromFfrsReturnModel>();
         }
 
-        public Task<List<DboProcDataFromFfrsReturnModel>> DboProcDataFromFfrsAsync(int? maxId = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<DboProcDataFromFfrsReturnModel>> DboProcDataFromFfrsAsync(int? maxId = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(DboProcDataFromFfrs(maxId, out procResult));
         }
 
         public DbSet<DboProcDataFromFfrsAndDboReturnModel> DboProcDataFromFfrsAndDboReturnModel { get; set; } = null!;
-        public List<DboProcDataFromFfrsAndDboReturnModel> DboProcDataFromFfrsAndDbo()
+        public virtual List<DboProcDataFromFfrsAndDboReturnModel> DboProcDataFromFfrsAndDbo()
         {
             int procResult;
             return DboProcDataFromFfrsAndDbo(out procResult);
         }
 
-        public List<DboProcDataFromFfrsAndDboReturnModel> DboProcDataFromFfrsAndDbo(out int procResult)
+        public virtual List<DboProcDataFromFfrsAndDboReturnModel> DboProcDataFromFfrsAndDbo(out int procResult)
         {
             procResult = 0;
             return new List<DboProcDataFromFfrsAndDboReturnModel>();
         }
 
-        public Task<List<DboProcDataFromFfrsAndDboReturnModel>> DboProcDataFromFfrsAndDboAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<DboProcDataFromFfrsAndDboReturnModel>> DboProcDataFromFfrsAndDboAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(DboProcDataFromFfrsAndDbo(out procResult));
         }
 
         public DbSet<DsOpeProcReturnModel> DsOpeProcReturnModel { get; set; } = null!;
-        public List<DsOpeProcReturnModel> DsOpeProc()
+        public virtual List<DsOpeProcReturnModel> DsOpeProc()
         {
             int procResult;
             return DsOpeProc(out procResult);
         }
 
-        public List<DsOpeProcReturnModel> DsOpeProc(out int procResult)
+        public virtual List<DsOpeProcReturnModel> DsOpeProc(out int procResult)
         {
             procResult = 0;
             return new List<DsOpeProcReturnModel>();
         }
 
-        public Task<List<DsOpeProcReturnModel>> DsOpeProcAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<DsOpeProcReturnModel>> DsOpeProcAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(DsOpeProc(out procResult));
         }
 
         public DbSet<FFRS_CvDataReturnModel> FFRS_CvDataReturnModel { get; set; } = null!;
-        public List<FFRS_CvDataReturnModel> FFRS_CvData(int? maxId = null)
+        public virtual List<FFRS_CvDataReturnModel> FFRS_CvData(int? maxId = null)
         {
             int procResult;
             return FFRS_CvData(maxId, out procResult);
         }
 
-        public List<FFRS_CvDataReturnModel> FFRS_CvData(int? maxId, out int procResult)
+        public virtual List<FFRS_CvDataReturnModel> FFRS_CvData(int? maxId, out int procResult)
         {
             procResult = 0;
             return new List<FFRS_CvDataReturnModel>();
         }
 
-        public Task<List<FFRS_CvDataReturnModel>> FFRS_CvDataAsync(int? maxId = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<FFRS_CvDataReturnModel>> FFRS_CvDataAsync(int? maxId = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(FFRS_CvData(maxId, out procResult));
         }
 
         public DbSet<FFRS_DataFromDboReturnModel> FFRS_DataFromDboReturnModel { get; set; } = null!;
-        public List<FFRS_DataFromDboReturnModel> FFRS_DataFromDbo()
+        public virtual List<FFRS_DataFromDboReturnModel> FFRS_DataFromDbo()
         {
             int procResult;
             return FFRS_DataFromDbo(out procResult);
         }
 
-        public List<FFRS_DataFromDboReturnModel> FFRS_DataFromDbo(out int procResult)
+        public virtual List<FFRS_DataFromDboReturnModel> FFRS_DataFromDbo(out int procResult)
         {
             procResult = 0;
             return new List<FFRS_DataFromDboReturnModel>();
         }
 
-        public Task<List<FFRS_DataFromDboReturnModel>> FFRS_DataFromDboAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<FFRS_DataFromDboReturnModel>> FFRS_DataFromDboAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(FFRS_DataFromDbo(out procResult));
         }
 
         public DbSet<FFRS_DataFromDboAndFfrsReturnModel> FFRS_DataFromDboAndFfrsReturnModel { get; set; } = null!;
-        public List<FFRS_DataFromDboAndFfrsReturnModel> FFRS_DataFromDboAndFfrs()
+        public virtual List<FFRS_DataFromDboAndFfrsReturnModel> FFRS_DataFromDboAndFfrs()
         {
             int procResult;
             return FFRS_DataFromDboAndFfrs(out procResult);
         }
 
-        public List<FFRS_DataFromDboAndFfrsReturnModel> FFRS_DataFromDboAndFfrs(out int procResult)
+        public virtual List<FFRS_DataFromDboAndFfrsReturnModel> FFRS_DataFromDboAndFfrs(out int procResult)
         {
             procResult = 0;
             return new List<FFRS_DataFromDboAndFfrsReturnModel>();
         }
 
-        public Task<List<FFRS_DataFromDboAndFfrsReturnModel>> FFRS_DataFromDboAndFfrsAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<FFRS_DataFromDboAndFfrsReturnModel>> FFRS_DataFromDboAndFfrsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(FFRS_DataFromDboAndFfrs(out procResult));
         }
 
         public DbSet<FkTest_HelloReturnModel> FkTest_HelloReturnModel { get; set; } = null!;
-        public List<FkTest_HelloReturnModel> FkTest_Hello()
+        public virtual List<FkTest_HelloReturnModel> FkTest_Hello()
         {
             int procResult;
             return FkTest_Hello(out procResult);
         }
 
-        public List<FkTest_HelloReturnModel> FkTest_Hello(out int procResult)
+        public virtual List<FkTest_HelloReturnModel> FkTest_Hello(out int procResult)
         {
             procResult = 0;
             return new List<FkTest_HelloReturnModel>();
         }
 
-        public Task<List<FkTest_HelloReturnModel>> FkTest_HelloAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<FkTest_HelloReturnModel>> FkTest_HelloAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(FkTest_Hello(out procResult));
         }
 
         public DbSet<GetSmallDecimalTestReturnModel> GetSmallDecimalTestReturnModel { get; set; } = null!;
-        public List<GetSmallDecimalTestReturnModel> GetSmallDecimalTest(int? maxId = 999)
+        public virtual List<GetSmallDecimalTestReturnModel> GetSmallDecimalTest(int? maxId = 999)
         {
             int procResult;
             return GetSmallDecimalTest(maxId, out procResult);
         }
 
-        public List<GetSmallDecimalTestReturnModel> GetSmallDecimalTest(int? maxId, out int procResult)
+        public virtual List<GetSmallDecimalTestReturnModel> GetSmallDecimalTest(int? maxId, out int procResult)
         {
             procResult = 0;
             return new List<GetSmallDecimalTestReturnModel>();
         }
 
-        public Task<List<GetSmallDecimalTestReturnModel>> GetSmallDecimalTestAsync(int? maxId = 999, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<GetSmallDecimalTestReturnModel>> GetSmallDecimalTestAsync(int? maxId = 999, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(GetSmallDecimalTest(maxId, out procResult));
         }
 
-        public int InsertRecord(string data, ref int? insertedId)
+        public virtual int InsertRecord(string data, ref int? insertedId)
         {
             insertedId = default(int);
             return 0;
@@ -793,7 +890,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // InsertRecordAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int InsertRecordThree(string data, ref int? insertedId, int? someId, ref int? anotherInsertedId)
+        public virtual int InsertRecordThree(string data, ref int? insertedId, int? someId, ref int? anotherInsertedId)
         {
             insertedId = default(int);
             anotherInsertedId = default(int);
@@ -802,7 +899,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // InsertRecordThreeAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int InsertRecordTwo(string data, ref int? insertedId, ref int? anotherInsertedId)
+        public virtual int InsertRecordTwo(string data, ref int? insertedId, ref int? anotherInsertedId)
         {
             insertedId = default(int);
             anotherInsertedId = default(int);
@@ -811,7 +908,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // InsertRecordTwoAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int MinTripSequenceStart(ref DateTime? minTripSequenceStartParam)
+        public virtual int MinTripSequenceStart(ref DateTime? minTripSequenceStartParam)
         {
             minTripSequenceStartParam = default(DateTime);
             return 0;
@@ -819,7 +916,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // MinTripSequenceStartAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int MinTripSequenceStartNull(ref DateTime? minTripSequenceStartParam)
+        public virtual int MinTripSequenceStartNull(ref DateTime? minTripSequenceStartParam)
         {
             minTripSequenceStartParam = default(DateTime);
             return 0;
@@ -828,45 +925,45 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // MinTripSequenceStartNullAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
         public DbSet<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTableReturnModel { get; set; } = null!;
-        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable()
+        public virtual List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable()
         {
             int procResult;
             return MultipleReturnColumnsFromTempTable(out procResult);
         }
 
-        public List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult)
+        public virtual List<MultipleReturnColumnsFromTempTableReturnModel> MultipleReturnColumnsFromTempTable(out int procResult)
         {
             procResult = 0;
             return new List<MultipleReturnColumnsFromTempTableReturnModel>();
         }
 
-        public Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<MultipleReturnColumnsFromTempTableReturnModel>> MultipleReturnColumnsFromTempTableAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(MultipleReturnColumnsFromTempTable(out procResult));
         }
 
-        public int NvarcharTest(string maxOutputParam = "hello", string normalOutputParam = "world")
+        public virtual int NvarcharTest(string maxOutputParam = "hello", string normalOutputParam = "world")
         {
             return 0;
         }
 
-        public Task<int> NvarcharTestAsync(string maxOutputParam = "hello", string normalOutputParam = "world", CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> NvarcharTestAsync(string maxOutputParam = "hello", string normalOutputParam = "world", CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
-        public int Omega_Overclock(DateTime? parameter = null)
+        public virtual int Omega_Overclock(DateTime? parameter = null)
         {
             return 0;
         }
 
-        public Task<int> Omega_OverclockAsync(DateTime? parameter = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> Omega_OverclockAsync(DateTime? parameter = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
-        public int ProcTestDecimalOutput(ref decimal? perfectNumber)
+        public virtual int ProcTestDecimalOutput(ref decimal? perfectNumber)
         {
             perfectNumber = default(decimal);
             return 0;
@@ -874,7 +971,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // ProcTestDecimalOutputAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int ProcTestDecimalOutputV2(ref decimal? perfectNumber)
+        public virtual int ProcTestDecimalOutputV2(ref decimal? perfectNumber)
         {
             perfectNumber = default(decimal);
             return 0;
@@ -882,7 +979,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // ProcTestDecimalOutputV2Async() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int ProcTestDecimalOutputV3Default(ref decimal? perfectNumber)
+        public virtual int ProcTestDecimalOutputV3Default(ref decimal? perfectNumber)
         {
             perfectNumber = default(decimal);
             return 0;
@@ -891,108 +988,108 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // ProcTestDecimalOutputV3DefaultAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
         public DbSet<SpatialTypesNoParamsReturnModel> SpatialTypesNoParamsReturnModel { get; set; } = null!;
-        public List<SpatialTypesNoParamsReturnModel> SpatialTypesNoParams()
+        public virtual List<SpatialTypesNoParamsReturnModel> SpatialTypesNoParams()
         {
             int procResult;
             return SpatialTypesNoParams(out procResult);
         }
 
-        public List<SpatialTypesNoParamsReturnModel> SpatialTypesNoParams(out int procResult)
+        public virtual List<SpatialTypesNoParamsReturnModel> SpatialTypesNoParams(out int procResult)
         {
             procResult = 0;
             return new List<SpatialTypesNoParamsReturnModel>();
         }
 
-        public Task<List<SpatialTypesNoParamsReturnModel>> SpatialTypesNoParamsAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<SpatialTypesNoParamsReturnModel>> SpatialTypesNoParamsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(SpatialTypesNoParams(out procResult));
         }
 
         public DbSet<SpatialTypesWithParamsReturnModel> SpatialTypesWithParamsReturnModel { get; set; } = null!;
-        public List<SpatialTypesWithParamsReturnModel> SpatialTypesWithParams(NetTopologySuite.Geometries.Geometry geometry, NetTopologySuite.Geometries.Point geography)
+        public virtual List<SpatialTypesWithParamsReturnModel> SpatialTypesWithParams(NetTopologySuite.Geometries.Geometry geometry, NetTopologySuite.Geometries.Point geography)
         {
             int procResult;
             return SpatialTypesWithParams(geometry, geography, out procResult);
         }
 
-        public List<SpatialTypesWithParamsReturnModel> SpatialTypesWithParams(NetTopologySuite.Geometries.Geometry geometry, NetTopologySuite.Geometries.Point geography, out int procResult)
+        public virtual List<SpatialTypesWithParamsReturnModel> SpatialTypesWithParams(NetTopologySuite.Geometries.Geometry geometry, NetTopologySuite.Geometries.Point geography, out int procResult)
         {
             procResult = 0;
             return new List<SpatialTypesWithParamsReturnModel>();
         }
 
-        public Task<List<SpatialTypesWithParamsReturnModel>> SpatialTypesWithParamsAsync(NetTopologySuite.Geometries.Geometry geometry, NetTopologySuite.Geometries.Point geography, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<SpatialTypesWithParamsReturnModel>> SpatialTypesWithParamsAsync(NetTopologySuite.Geometries.Geometry geometry, NetTopologySuite.Geometries.Point geography, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(SpatialTypesWithParams(geometry, geography, out procResult));
         }
 
         public DbSet<SpNullableStringReproReturnModel> SpNullableStringReproReturnModel { get; set; } = null!;
-        public List<SpNullableStringReproReturnModel> SpNullableStringRepro()
+        public virtual List<SpNullableStringReproReturnModel> SpNullableStringRepro()
         {
             int procResult;
             return SpNullableStringRepro(out procResult);
         }
 
-        public List<SpNullableStringReproReturnModel> SpNullableStringRepro(out int procResult)
+        public virtual List<SpNullableStringReproReturnModel> SpNullableStringRepro(out int procResult)
         {
             procResult = 0;
             return new List<SpNullableStringReproReturnModel>();
         }
 
-        public Task<List<SpNullableStringReproReturnModel>> SpNullableStringReproAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<SpNullableStringReproReturnModel>> SpNullableStringReproAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(SpNullableStringRepro(out procResult));
         }
 
         public DbSet<StoredProcWithDefaultsReturnModel> StoredProcWithDefaultsReturnModel { get; set; } = null!;
-        public List<StoredProcWithDefaultsReturnModel> StoredProcWithDefaults(int? userId = 12, int? userIdNull = null, string clientName = "Hello", string clientNameNull = null, string clientNameMaxNull = null, string clientDesc = "World", string clientDescNull = null, decimal? decimalValue = 1.234m, decimal? decimalValueNull = null, decimal? money = 4.56m, decimal? moneyNull = null, decimal? smallMoney = 7.89m, decimal? smallMoneyNull = null, float? realValue = 9.876f, float? realValueNull = null, double? floatValue = 6.54, double? floatValueNull = null)
+        public virtual List<StoredProcWithDefaultsReturnModel> StoredProcWithDefaults(int? userId = 12, int? userIdNull = null, string clientName = "Hello", string clientNameNull = null, string clientNameMaxNull = null, string clientDesc = "World", string clientDescNull = null, decimal? decimalValue = 1.234m, decimal? decimalValueNull = null, decimal? money = 4.56m, decimal? moneyNull = null, decimal? smallMoney = 7.89m, decimal? smallMoneyNull = null, float? realValue = 9.876f, float? realValueNull = null, double? floatValue = 6.54, double? floatValueNull = null)
         {
             int procResult;
             return StoredProcWithDefaults(userId, userIdNull, clientName, clientNameNull, clientNameMaxNull, clientDesc, clientDescNull, decimalValue, decimalValueNull, money, moneyNull, smallMoney, smallMoneyNull, realValue, realValueNull, floatValue, floatValueNull, out procResult);
         }
 
-        public List<StoredProcWithDefaultsReturnModel> StoredProcWithDefaults(int? userId, int? userIdNull, string clientName, string clientNameNull, string clientNameMaxNull, string clientDesc, string clientDescNull, decimal? decimalValue, decimal? decimalValueNull, decimal? money, decimal? moneyNull, decimal? smallMoney, decimal? smallMoneyNull, float? realValue, float? realValueNull, double? floatValue, double? floatValueNull, out int procResult)
+        public virtual List<StoredProcWithDefaultsReturnModel> StoredProcWithDefaults(int? userId, int? userIdNull, string clientName, string clientNameNull, string clientNameMaxNull, string clientDesc, string clientDescNull, decimal? decimalValue, decimal? decimalValueNull, decimal? money, decimal? moneyNull, decimal? smallMoney, decimal? smallMoneyNull, float? realValue, float? realValueNull, double? floatValue, double? floatValueNull, out int procResult)
         {
             procResult = 0;
             return new List<StoredProcWithDefaultsReturnModel>();
         }
 
-        public Task<List<StoredProcWithDefaultsReturnModel>> StoredProcWithDefaultsAsync(int? userId = 12, int? userIdNull = null, string clientName = "Hello", string clientNameNull = null, string clientNameMaxNull = null, string clientDesc = "World", string clientDescNull = null, decimal? decimalValue = 1.234m, decimal? decimalValueNull = null, decimal? money = 4.56m, decimal? moneyNull = null, decimal? smallMoney = 7.89m, decimal? smallMoneyNull = null, float? realValue = 9.876f, float? realValueNull = null, double? floatValue = 6.54, double? floatValueNull = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<StoredProcWithDefaultsReturnModel>> StoredProcWithDefaultsAsync(int? userId = 12, int? userIdNull = null, string clientName = "Hello", string clientNameNull = null, string clientNameMaxNull = null, string clientDesc = "World", string clientDescNull = null, decimal? decimalValue = 1.234m, decimal? decimalValueNull = null, decimal? money = 4.56m, decimal? moneyNull = null, decimal? smallMoney = 7.89m, decimal? smallMoneyNull = null, float? realValue = 9.876f, float? realValueNull = null, double? floatValue = 6.54, double? floatValueNull = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(StoredProcWithDefaults(userId, userIdNull, clientName, clientNameNull, clientNameMaxNull, clientDesc, clientDescNull, decimalValue, decimalValueNull, money, moneyNull, smallMoney, smallMoneyNull, realValue, realValueNull, floatValue, floatValueNull, out procResult));
         }
 
         public DbSet<StpMultipleIdenticalResultsReturnModel> StpMultipleIdenticalResultsReturnModel { get; set; } = null!;
-        public List<StpMultipleIdenticalResultsReturnModel> StpMultipleIdenticalResults(int? someVar = null)
+        public virtual List<StpMultipleIdenticalResultsReturnModel> StpMultipleIdenticalResults(int? someVar = null)
         {
             int procResult;
             return StpMultipleIdenticalResults(someVar, out procResult);
         }
 
-        public List<StpMultipleIdenticalResultsReturnModel> StpMultipleIdenticalResults(int? someVar, out int procResult)
+        public virtual List<StpMultipleIdenticalResultsReturnModel> StpMultipleIdenticalResults(int? someVar, out int procResult)
         {
             procResult = 0;
             return new List<StpMultipleIdenticalResultsReturnModel>();
         }
 
-        public Task<List<StpMultipleIdenticalResultsReturnModel>> StpMultipleIdenticalResultsAsync(int? someVar = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<StpMultipleIdenticalResultsReturnModel>> StpMultipleIdenticalResultsAsync(int? someVar = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(StpMultipleIdenticalResults(someVar, out procResult));
         }
 
         public DbSet<StpMultipleMultipleResultsWithParamsReturnModel> StpMultipleMultipleResultsWithParamsReturnModel { get; set; } = null!;
-        public StpMultipleMultipleResultsWithParamsReturnModel StpMultipleMultipleResultsWithParams(int? firstVal = null, int? secondVal = null, int? thirdVal = null)
+        public virtual StpMultipleMultipleResultsWithParamsReturnModel StpMultipleMultipleResultsWithParams(int? firstVal = null, int? secondVal = null, int? thirdVal = null)
         {
             int procResult;
             return StpMultipleMultipleResultsWithParams(firstVal, secondVal, thirdVal, out procResult);
         }
 
-        public StpMultipleMultipleResultsWithParamsReturnModel StpMultipleMultipleResultsWithParams(int? firstVal, int? secondVal, int? thirdVal, out int procResult)
+        public virtual StpMultipleMultipleResultsWithParamsReturnModel StpMultipleMultipleResultsWithParams(int? firstVal, int? secondVal, int? thirdVal, out int procResult)
         {
             procResult = 0;
             return new StpMultipleMultipleResultsWithParamsReturnModel();
@@ -1001,13 +1098,13 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // StpMultipleMultipleResultsWithParamsAsync() cannot be created due to having out parameters, or is relying on the procedure result (StpMultipleMultipleResultsWithParamsReturnModel)
 
         public DbSet<StpMultipleResultsReturnModel> StpMultipleResultsReturnModel { get; set; } = null!;
-        public StpMultipleResultsReturnModel StpMultipleResults()
+        public virtual StpMultipleResultsReturnModel StpMultipleResults()
         {
             int procResult;
             return StpMultipleResults(out procResult);
         }
 
-        public StpMultipleResultsReturnModel StpMultipleResults(out int procResult)
+        public virtual StpMultipleResultsReturnModel StpMultipleResults(out int procResult)
         {
             procResult = 0;
             return new StpMultipleResultsReturnModel();
@@ -1016,13 +1113,13 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // StpMultipleResultsAsync() cannot be created due to having out parameters, or is relying on the procedure result (StpMultipleResultsReturnModel)
 
         public DbSet<StpMultipleResultsWithParamsReturnModel> StpMultipleResultsWithParamsReturnModel { get; set; } = null!;
-        public StpMultipleResultsWithParamsReturnModel StpMultipleResultsWithParams(int? firstVal = null, int? secondVal = null)
+        public virtual StpMultipleResultsWithParamsReturnModel StpMultipleResultsWithParams(int? firstVal = null, int? secondVal = null)
         {
             int procResult;
             return StpMultipleResultsWithParams(firstVal, secondVal, out procResult);
         }
 
-        public StpMultipleResultsWithParamsReturnModel StpMultipleResultsWithParams(int? firstVal, int? secondVal, out int procResult)
+        public virtual StpMultipleResultsWithParamsReturnModel StpMultipleResultsWithParams(int? firstVal, int? secondVal, out int procResult)
         {
             procResult = 0;
             return new StpMultipleResultsWithParamsReturnModel();
@@ -1031,61 +1128,61 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // StpMultipleResultsWithParamsAsync() cannot be created due to having out parameters, or is relying on the procedure result (StpMultipleResultsWithParamsReturnModel)
 
         public DbSet<StpNoParamsTestReturnModel> StpNoParamsTestReturnModel { get; set; } = null!;
-        public List<StpNoParamsTestReturnModel> StpNoParamsTest()
+        public virtual List<StpNoParamsTestReturnModel> StpNoParamsTest()
         {
             int procResult;
             return StpNoParamsTest(out procResult);
         }
 
-        public List<StpNoParamsTestReturnModel> StpNoParamsTest(out int procResult)
+        public virtual List<StpNoParamsTestReturnModel> StpNoParamsTest(out int procResult)
         {
             procResult = 0;
             return new List<StpNoParamsTestReturnModel>();
         }
 
-        public Task<List<StpNoParamsTestReturnModel>> StpNoParamsTestAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<StpNoParamsTestReturnModel>> StpNoParamsTestAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(StpNoParamsTest(out procResult));
         }
 
-        public int StpNoReturnFields()
+        public virtual int StpNoReturnFields()
         {
             return 0;
         }
 
-        public Task<int> StpNoReturnFieldsAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> StpNoReturnFieldsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
         public DbSet<StpNullableParamsTestReturnModel> StpNullableParamsTestReturnModel { get; set; } = null!;
-        public List<StpNullableParamsTestReturnModel> StpNullableParamsTest(int? aVal = null, int? bVal = null)
+        public virtual List<StpNullableParamsTestReturnModel> StpNullableParamsTest(int? aVal = null, int? bVal = null)
         {
             int procResult;
             return StpNullableParamsTest(aVal, bVal, out procResult);
         }
 
-        public List<StpNullableParamsTestReturnModel> StpNullableParamsTest(int? aVal, int? bVal, out int procResult)
+        public virtual List<StpNullableParamsTestReturnModel> StpNullableParamsTest(int? aVal, int? bVal, out int procResult)
         {
             procResult = 0;
             return new List<StpNullableParamsTestReturnModel>();
         }
 
-        public Task<List<StpNullableParamsTestReturnModel>> StpNullableParamsTestAsync(int? aVal = null, int? bVal = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<StpNullableParamsTestReturnModel>> StpNullableParamsTestAsync(int? aVal = null, int? bVal = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(StpNullableParamsTest(aVal, bVal, out procResult));
         }
 
         public DbSet<StpTestReturnModel> StpTestReturnModel { get; set; } = null!;
-        public List<StpTestReturnModel> StpTest(string strDateFrom, string strDateTo, ref bool? retBool)
+        public virtual List<StpTestReturnModel> StpTest(string strDateFrom, string strDateTo, ref bool? retBool)
         {
             int procResult;
             return StpTest(strDateFrom, strDateTo, ref retBool, out procResult);
         }
 
-        public List<StpTestReturnModel> StpTest(string strDateFrom, string strDateTo, ref bool? retBool, out int procResult)
+        public virtual List<StpTestReturnModel> StpTest(string strDateFrom, string strDateTo, ref bool? retBool, out int procResult)
         {
             retBool = default(bool);
             procResult = 0;
@@ -1095,102 +1192,102 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // StpTestAsync() cannot be created due to having out parameters, or is relying on the procedure result (List<StpTestReturnModel>)
 
         public DbSet<StpTestSpaceTestReturnModel> StpTestSpaceTestReturnModel { get; set; } = null!;
-        public List<StpTestSpaceTestReturnModel> StpTestSpaceTest(int? aVal = null, int? bVal = null)
+        public virtual List<StpTestSpaceTestReturnModel> StpTestSpaceTest(int? aVal = null, int? bVal = null)
         {
             int procResult;
             return StpTestSpaceTest(aVal, bVal, out procResult);
         }
 
-        public List<StpTestSpaceTestReturnModel> StpTestSpaceTest(int? aVal, int? bVal, out int procResult)
+        public virtual List<StpTestSpaceTestReturnModel> StpTestSpaceTest(int? aVal, int? bVal, out int procResult)
         {
             procResult = 0;
             return new List<StpTestSpaceTestReturnModel>();
         }
 
-        public Task<List<StpTestSpaceTestReturnModel>> StpTestSpaceTestAsync(int? aVal = null, int? bVal = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<StpTestSpaceTestReturnModel>> StpTestSpaceTestAsync(int? aVal = null, int? bVal = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(StpTestSpaceTest(aVal, bVal, out procResult));
         }
 
         public DbSet<StpTestUnderscoreTestReturnModel> StpTestUnderscoreTestReturnModel { get; set; } = null!;
-        public List<StpTestUnderscoreTestReturnModel> StpTestUnderscoreTest(string strDateFrom, string strDateTo)
+        public virtual List<StpTestUnderscoreTestReturnModel> StpTestUnderscoreTest(string strDateFrom, string strDateTo)
         {
             int procResult;
             return StpTestUnderscoreTest(strDateFrom, strDateTo, out procResult);
         }
 
-        public List<StpTestUnderscoreTestReturnModel> StpTestUnderscoreTest(string strDateFrom, string strDateTo, out int procResult)
+        public virtual List<StpTestUnderscoreTestReturnModel> StpTestUnderscoreTest(string strDateFrom, string strDateTo, out int procResult)
         {
             procResult = 0;
             return new List<StpTestUnderscoreTestReturnModel>();
         }
 
-        public Task<List<StpTestUnderscoreTestReturnModel>> StpTestUnderscoreTestAsync(string strDateFrom, string strDateTo, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<StpTestUnderscoreTestReturnModel>> StpTestUnderscoreTestAsync(string strDateFrom, string strDateTo, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(StpTestUnderscoreTest(strDateFrom, strDateTo, out procResult));
         }
 
-        public int StupidStoredProcedureParams(string reqType, short? dept = null, short? @class = null, short? item = null)
+        public virtual int StupidStoredProcedureParams(string reqType, short? dept = null, short? @class = null, short? item = null)
         {
             return 0;
         }
 
-        public Task<int> StupidStoredProcedureParamsAsync(string reqType, short? dept = null, short? @class = null, short? item = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> StupidStoredProcedureParamsAsync(string reqType, short? dept = null, short? @class = null, short? item = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
-        public int StupidStoredProcedureParams2(string @override, short? @readonly = null, short? @class = null, short? @enum = null)
+        public virtual int StupidStoredProcedureParams2(string @override, short? @readonly = null, short? @class = null, short? @enum = null)
         {
             return 0;
         }
 
-        public Task<int> StupidStoredProcedureParams2Async(string @override, short? @readonly = null, short? @class = null, short? @enum = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> StupidStoredProcedureParams2Async(string @override, short? @readonly = null, short? @class = null, short? @enum = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
         public DbSet<Synonyms_SimpleStoredProcReturnModel> Synonyms_SimpleStoredProcReturnModel { get; set; } = null!;
-        public List<Synonyms_SimpleStoredProcReturnModel> Synonyms_SimpleStoredProc(int? inputInt = null)
+        public virtual List<Synonyms_SimpleStoredProcReturnModel> Synonyms_SimpleStoredProc(int? inputInt = null)
         {
             int procResult;
             return Synonyms_SimpleStoredProc(inputInt, out procResult);
         }
 
-        public List<Synonyms_SimpleStoredProcReturnModel> Synonyms_SimpleStoredProc(int? inputInt, out int procResult)
+        public virtual List<Synonyms_SimpleStoredProcReturnModel> Synonyms_SimpleStoredProc(int? inputInt, out int procResult)
         {
             procResult = 0;
             return new List<Synonyms_SimpleStoredProcReturnModel>();
         }
 
-        public Task<List<Synonyms_SimpleStoredProcReturnModel>> Synonyms_SimpleStoredProcAsync(int? inputInt = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<Synonyms_SimpleStoredProcReturnModel>> Synonyms_SimpleStoredProcAsync(int? inputInt = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(Synonyms_SimpleStoredProc(inputInt, out procResult));
         }
 
         public DbSet<TestReturnStringReturnModel> TestReturnStringReturnModel { get; set; } = null!;
-        public List<TestReturnStringReturnModel> TestReturnString()
+        public virtual List<TestReturnStringReturnModel> TestReturnString()
         {
             int procResult;
             return TestReturnString(out procResult);
         }
 
-        public List<TestReturnStringReturnModel> TestReturnString(out int procResult)
+        public virtual List<TestReturnStringReturnModel> TestReturnString(out int procResult)
         {
             procResult = 0;
             return new List<TestReturnStringReturnModel>();
         }
 
-        public Task<List<TestReturnStringReturnModel>> TestReturnStringAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<TestReturnStringReturnModel>> TestReturnStringAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(TestReturnString(out procResult));
         }
 
-        public int ThisHasMixedOutParameters(DateTime? foo, ref int? firstOutParam, DateTime? bar, ref int? secondOutParam, DateTime? baz = null)
+        public virtual int ThisHasMixedOutParameters(DateTime? foo, ref int? firstOutParam, DateTime? bar, ref int? secondOutParam, DateTime? baz = null)
         {
             firstOutParam = default(int);
             secondOutParam = default(int);
@@ -1199,49 +1296,49 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
 
         // ThisHasMixedOutParametersAsync() cannot be created due to having out parameters, or is relying on the procedure result (int)
 
-        public int UserDefinedTypeSampleStoredProc(int? a, DataTable type, int? b = null)
+        public virtual int UserDefinedTypeSampleStoredProc(int? a, DataTable type, int? b = null)
         {
             return 0;
         }
 
-        public Task<int> UserDefinedTypeSampleStoredProcAsync(int? a, DataTable type, int? b = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> UserDefinedTypeSampleStoredProcAsync(int? a, DataTable type, int? b = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
 
         public DbSet<XmlDataV1ReturnModel> XmlDataV1ReturnModel { get; set; } = null!;
-        public List<XmlDataV1ReturnModel> XmlDataV1()
+        public virtual List<XmlDataV1ReturnModel> XmlDataV1()
         {
             int procResult;
             return XmlDataV1(out procResult);
         }
 
-        public List<XmlDataV1ReturnModel> XmlDataV1(out int procResult)
+        public virtual List<XmlDataV1ReturnModel> XmlDataV1(out int procResult)
         {
             procResult = 0;
             return new List<XmlDataV1ReturnModel>();
         }
 
-        public Task<List<XmlDataV1ReturnModel>> XmlDataV1Async(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<XmlDataV1ReturnModel>> XmlDataV1Async(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(XmlDataV1(out procResult));
         }
 
         public DbSet<XmlDataV2ReturnModel> XmlDataV2ReturnModel { get; set; } = null!;
-        public List<XmlDataV2ReturnModel> XmlDataV2()
+        public virtual List<XmlDataV2ReturnModel> XmlDataV2()
         {
             int procResult;
             return XmlDataV2(out procResult);
         }
 
-        public List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
+        public virtual List<XmlDataV2ReturnModel> XmlDataV2(out int procResult)
         {
             procResult = 0;
             return new List<XmlDataV2ReturnModel>();
         }
 
-        public Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<XmlDataV2ReturnModel>> XmlDataV2Async(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(XmlDataV2(out procResult));
@@ -1250,31 +1347,31 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // Table Valued Functions
 
         // dbo.182_test1
-        public IQueryable<C182Test1ReturnModel> C182Test1(int? test = null)
+        public virtual IQueryable<C182Test1ReturnModel> C182Test1(int? test = null)
         {
             return new List<C182Test1ReturnModel>().AsQueryable();
         }
 
         // dbo.CsvToInt
-        public IQueryable<CsvToIntReturnModel> CsvToInt(string array, string array2 = "")
+        public virtual IQueryable<CsvToIntReturnModel> CsvToInt(string array, string array2 = "")
         {
             return new List<CsvToIntReturnModel>().AsQueryable();
         }
 
         // CustomSchema.CsvToIntWithSchema
-        public IQueryable<CustomSchema_CsvToIntWithSchemaReturnModel> CustomSchema_CsvToIntWithSchema(string array, string array2 = "")
+        public virtual IQueryable<CustomSchema_CsvToIntWithSchemaReturnModel> CustomSchema_CsvToIntWithSchema(string array, string array2 = "")
         {
             return new List<CustomSchema_CsvToIntWithSchemaReturnModel>().AsQueryable();
         }
 
         // FFRS.CsvToInt2
-        public IQueryable<FFRS_CsvToInt2ReturnModel> FFRS_CsvToInt2(string array, string array2 = "")
+        public virtual IQueryable<FFRS_CsvToInt2ReturnModel> FFRS_CsvToInt2(string array, string array2 = "")
         {
             return new List<FFRS_CsvToInt2ReturnModel>().AsQueryable();
         }
 
         // dbo.SpacedColumnTvf
-        public IQueryable<SpacedColumnTvfReturnModel> SpacedColumnTvf(int? id = null)
+        public virtual IQueryable<SpacedColumnTvfReturnModel> SpacedColumnTvf(int? id = null)
         {
             return new List<SpacedColumnTvfReturnModel>().AsQueryable();
         }
@@ -1282,7 +1379,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
         // Scalar Valued Functions
 
         // dbo.udfNetSale
-        public decimal UdfNetSale(int? quantity = null, decimal? listPrice = null, decimal? discount = null)
+        public virtual decimal UdfNetSale(int? quantity = null, decimal? listPrice = null, decimal? discount = null)
         {
             return default(decimal);
         }

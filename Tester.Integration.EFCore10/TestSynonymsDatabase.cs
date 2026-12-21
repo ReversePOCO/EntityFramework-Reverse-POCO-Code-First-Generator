@@ -332,16 +332,25 @@ namespace TestSynonymsDatabase10
 
         public DbSet<TEntity> Set<TEntity>() where TEntity : class
         {
-            var property = _dbSetProperties.GetOrAdd(
-                (GetType(), typeof(TEntity)),
+            var property = DbSetProperty(typeof(TEntity));
+            if (property == null)
+                throw NotPartOfThisContext(typeof(TEntity));
+
+            return (DbSet<TEntity>) property.GetValue(this)!;
+        }
+
+        private PropertyInfo? DbSetProperty(Type entityType)
+        {
+            return _dbSetProperties.GetOrAdd(
+                (GetType(), entityType),
                 key => key.ContextType
                     .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                     .FirstOrDefault(x => x.PropertyType == typeof(DbSet<>).MakeGenericType(key.EntityType)));
+        }
 
-            if (property == null)
-                throw new InvalidOperationException("Cannot find a DbSet<" + typeof(TEntity).Name + "> on " + GetType().Name + ". The entity type is not part of this context.");
-
-            return (DbSet<TEntity>) property.GetValue(this)!;
+        private InvalidOperationException NotPartOfThisContext(Type entityType)
+        {
+            return new InvalidOperationException("Cannot find a DbSet<" + entityType.Name + "> on " + GetType().Name + ". The entity type is not part of this context.");
         }
 
         public override string? ToString()
@@ -349,67 +358,151 @@ namespace TestSynonymsDatabase10
             return GetType().Name;
         }
 
+        // The members below pass the call on to the DbSet for the entity. Those that take the entity as object, or its
+        // type as a Type, find that DbSet at run time, and try the base types too, so that a lazy loading proxy or a class
+        // derived from an entity lands in the DbSet its base type is declared with.
+        // Anything returning an EntityEntry returns null, as FakeDbSet does: an EntityEntry cannot be created without a
+        // real DbContext behind it. For the same reason Entry() is not implemented.
+        private IFakeDbSetAdapter AdapterFor(object entity)
+        {
+            if (entity == null) throw new ArgumentNullException("entity");
+            return AdapterFor(entity.GetType());
+        }
+
+        private IFakeDbSetAdapter AdapterFor(Type entityType)
+        {
+            if (entityType == null) throw new ArgumentNullException("entityType");
+
+            for (Type? type = entityType; type != null && type.IsClass && type != typeof(object); type = type.BaseType)
+            {
+                var property = DbSetProperty(type);
+                if (property != null)
+                    return (IFakeDbSetAdapter) Activator.CreateInstance(typeof(FakeDbSetAdapter<>).MakeGenericType(type), property.GetValue(this))!;
+            }
+
+            throw NotPartOfThisContext(entityType);
+        }
+
+        private interface IFakeDbSetAdapter
+        {
+            EntityEntry Add(object entity);
+            EntityEntry Attach(object entity);
+            EntityEntry Remove(object entity);
+            EntityEntry Update(object entity);
+            object? Find(object?[]? keyValues);
+            ValueTask<object?> FindAsync(object?[]? keyValues);
+            ValueTask<object?> FindAsync(object?[]? keyValues, CancellationToken cancellationToken);
+        }
+
+        private sealed class FakeDbSetAdapter<TEntity> : IFakeDbSetAdapter where TEntity : class
+        {
+            private readonly DbSet<TEntity> _set;
+
+            public FakeDbSetAdapter(DbSet<TEntity> set)
+            {
+                _set = set;
+            }
+
+            public EntityEntry Add(object entity)
+            {
+                return _set.Add((TEntity) entity);
+            }
+
+            public EntityEntry Attach(object entity)
+            {
+                return _set.Attach((TEntity) entity);
+            }
+
+            public EntityEntry Remove(object entity)
+            {
+                return _set.Remove((TEntity) entity);
+            }
+
+            public EntityEntry Update(object entity)
+            {
+                return _set.Update((TEntity) entity);
+            }
+
+            public object? Find(object?[]? keyValues)
+            {
+                return _set.Find(keyValues);
+            }
+
+            public async ValueTask<object?> FindAsync(object?[]? keyValues)
+            {
+                return await _set.FindAsync(keyValues);
+            }
+
+            public async ValueTask<object?> FindAsync(object?[]? keyValues, CancellationToken cancellationToken)
+            {
+                return await _set.FindAsync(keyValues, cancellationToken);
+            }
+        }
+
         public virtual EntityEntry Add(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Add(entity);
         }
 
         public virtual EntityEntry<TEntity> Add<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Add(entity);
         }
 
         public virtual Task AddRangeAsync(params object[] entities)
         {
-            throw new NotImplementedException();
+            AddRange(entities);
+            return Task.CompletedTask;
         }
 
-        public virtual async Task AddRangeAsync(IEnumerable<object> entities, CancellationToken cancellationToken = default)
+        public virtual Task AddRangeAsync(IEnumerable<object> entities, CancellationToken cancellationToken = default)
         {
-            await Task.CompletedTask;
-            throw new NotImplementedException();
+            AddRange(entities);
+            return Task.CompletedTask;
         }
 
-        public virtual async ValueTask<EntityEntry<TEntity>> AddAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : class
+        public virtual ValueTask<EntityEntry<TEntity>> AddAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : class
         {
-            await Task.CompletedTask;
-            throw new NotImplementedException();
+            return Set<TEntity>().AddAsync(entity, cancellationToken);
         }
 
-        public virtual async ValueTask<EntityEntry> AddAsync(object entity, CancellationToken cancellationToken = default)
+        public virtual ValueTask<EntityEntry> AddAsync(object entity, CancellationToken cancellationToken = default)
         {
-            await Task.CompletedTask;
-            throw new NotImplementedException();
+            return new ValueTask<EntityEntry>(Add(entity));
         }
 
         public virtual void AddRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Add(entity);
         }
 
         public virtual void AddRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            AddRange((IEnumerable<object>) entities);
         }
 
         public virtual EntityEntry Attach(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Attach(entity);
         }
 
         public virtual EntityEntry<TEntity> Attach<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Attach(entity);
         }
 
         public virtual void AttachRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Attach(entity);
         }
 
         public virtual void AttachRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            AttachRange((IEnumerable<object>) entities);
         }
 
         public virtual EntityEntry Entry(object entity)
@@ -424,72 +517,76 @@ namespace TestSynonymsDatabase10
 
         public virtual TEntity? Find<TEntity>(params object?[]? keyValues) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Find(keyValues);
         }
 
         public virtual ValueTask<TEntity?> FindAsync<TEntity>(object?[]? keyValues, CancellationToken cancellationToken) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().FindAsync(keyValues, cancellationToken);
         }
 
         public virtual ValueTask<TEntity?> FindAsync<TEntity>(params object?[]? keyValues) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().FindAsync(keyValues);
         }
 
         public virtual ValueTask<object?> FindAsync(Type entityType, object?[]? keyValues, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entityType).FindAsync(keyValues, cancellationToken);
         }
 
         public virtual ValueTask<object?> FindAsync(Type entityType, params object?[]? keyValues)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entityType).FindAsync(keyValues);
         }
 
         public virtual object? Find(Type entityType, params object?[]? keyValues)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entityType).Find(keyValues);
         }
 
         public virtual EntityEntry Remove(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Remove(entity);
         }
 
         public virtual EntityEntry<TEntity> Remove<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Remove(entity);
         }
 
         public virtual void RemoveRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Remove(entity);
         }
 
         public virtual void RemoveRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            RemoveRange((IEnumerable<object>) entities);
         }
 
         public virtual EntityEntry Update(object entity)
         {
-            throw new NotImplementedException();
+            return AdapterFor(entity).Update(entity);
         }
 
         public virtual EntityEntry<TEntity> Update<TEntity>(TEntity entity) where TEntity : class
         {
-            throw new NotImplementedException();
+            return Set<TEntity>().Update(entity);
         }
 
         public virtual void UpdateRange(IEnumerable<object> entities)
         {
-            throw new NotImplementedException();
+            if (entities == null) throw new ArgumentNullException("entities");
+            foreach (var entity in entities)
+                Update(entity);
         }
 
         public virtual void UpdateRange(params object[] entities)
         {
-            throw new NotImplementedException();
+            UpdateRange((IEnumerable<object>) entities);
         }
 
         public virtual IQueryable<TResult> FromExpression<TResult> (Expression<Func<IQueryable<TResult>>> expression)
@@ -501,19 +598,19 @@ namespace TestSynonymsDatabase10
         // Stored Procedures
 
         public DbSet<SimpleStoredProcReturnModel> SimpleStoredProcReturnModel { get; set; } = null!;
-        public List<SimpleStoredProcReturnModel> SimpleStoredProc(int? inputInt = null)
+        public virtual List<SimpleStoredProcReturnModel> SimpleStoredProc(int? inputInt = null)
         {
             int procResult;
             return SimpleStoredProc(inputInt, out procResult);
         }
 
-        public List<SimpleStoredProcReturnModel> SimpleStoredProc(int? inputInt, out int procResult)
+        public virtual List<SimpleStoredProcReturnModel> SimpleStoredProc(int? inputInt, out int procResult)
         {
             procResult = 0;
             return new List<SimpleStoredProcReturnModel>();
         }
 
-        public Task<List<SimpleStoredProcReturnModel>> SimpleStoredProcAsync(int? inputInt = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<SimpleStoredProcReturnModel>> SimpleStoredProcAsync(int? inputInt = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(SimpleStoredProc(inputInt, out procResult));
@@ -522,13 +619,13 @@ namespace TestSynonymsDatabase10
         // Table Valued Functions
 
         // dbo.CsvToInt
-        public IQueryable<CsvToIntReturnModel> CsvToInt(string array, string array2 = "")
+        public virtual IQueryable<CsvToIntReturnModel> CsvToInt(string array, string array2 = "")
         {
             return new List<CsvToIntReturnModel>().AsQueryable();
         }
 
         // CustomSchema.CsvToIntWithSchema
-        public IQueryable<CsvToIntWithSchemaReturnModel> CsvToIntWithSchema(string array, string array2)
+        public virtual IQueryable<CsvToIntWithSchemaReturnModel> CsvToIntWithSchema(string array, string array2)
         {
             return new List<CsvToIntWithSchemaReturnModel>().AsQueryable();
         }
@@ -583,41 +680,75 @@ namespace TestSynonymsDatabase10
         {
             _primaryKeys = Array.Empty<PropertyInfo>();
             _data        = new ObservableCollection<TEntity>();
-            _query       = _data.AsQueryable();
+            _query       = Snapshot().AsQueryable();
         }
 
         public FakeDbSet(params string[] primaryKeys)
         {
-            _primaryKeys = typeof(TEntity).GetProperties().Where(x => primaryKeys.Contains(x.Name)).ToArray();
+            // Kept in the order the names are given, which is the order of the key. Find() is passed its values in that
+            // order, and it is not always the order the properties are declared in.
+            var properties = typeof(TEntity).GetProperties();
+            _primaryKeys = primaryKeys
+                .Select(name => properties.FirstOrDefault(x => x.Name == name))
+                .OfType<PropertyInfo>()
+                .ToArray();
             _data        = new ObservableCollection<TEntity>();
-            _query       = _data.AsQueryable();
+            _query       = Snapshot().AsQueryable();
+        }
+
+        // A copy of the rows, taken when enumeration starts. EF reads its rows from the database, so code can add to or
+        // remove from a DbSet while it loops over a query on that DbSet. Enumerating the live collection instead would
+        // throw "Collection was modified".
+        private IEnumerable<TEntity> Snapshot()
+        {
+            foreach (var entity in _data.ToArray())
+                yield return entity;
         }
 
         public override TEntity? Find(params object?[]? keyValues)
         {
-            if (_primaryKeys == null)
-                throw new ArgumentException("No primary keys defined");
-            if (keyValues?.Length != _primaryKeys.Length)
+            // EF answers null for a null key rather than throwing.
+            if (keyValues == null || keyValues.Any(x => x == null))
+                return null;
+
+            if (keyValues.Length != _primaryKeys.Length)
                 throw new ArgumentException("Incorrect number of keys passed to Find method");
 
-            var keyQuery = this.AsQueryable();
-            keyQuery = keyValues
-                .Select((t, i) => i)
-                .Aggregate(keyQuery,
-                    (current, x) =>
-                        current.Where(entity => _primaryKeys[x].GetValue(entity, null)!.Equals(keyValues[x])));
+            // EF throws for a key value of the wrong type, where comparing with Equals() would quietly find nothing.
+            // Find(1) on a long key is the usual way to hit it.
+            for (var i = 0; i < keyValues.Length; i++)
+            {
+                var keyType   = Nullable.GetUnderlyingType(_primaryKeys[i].PropertyType) ?? _primaryKeys[i].PropertyType;
+                var valueType = keyValues[i]!.GetType();
+                if (!keyType.IsAssignableFrom(valueType))
+                    throw new ArgumentException(
+                        "The key value at position " + i + " of the call to 'DbSet<" + typeof(TEntity).Name + ">.Find' was of type '" +
+                        valueType.Name + "', which does not match the property type of '" + keyType.Name + "'.");
+            }
 
-            return keyQuery.SingleOrDefault();
+            return _data.SingleOrDefault(entity =>
+                _primaryKeys.Select((key, i) => Equals(key.GetValue(entity, null), keyValues[i])).All(x => x));
         }
 
+        // The async members below complete synchronously, as EF's own do when there is nothing to wait for. Running them
+        // on the thread pool meant that calls which were not awaited one at a time changed the collection from several
+        // threads at once. Only FindAsync() looks at its CancellationToken: EF ignores the one given to AddAsync() and
+        // AddRangeAsync() unless a key has to be fetched from the database.
         public override ValueTask<TEntity?> FindAsync(object?[]? keyValues, CancellationToken cancellationToken)
         {
-            return new ValueTask<TEntity?>(Task<TEntity?>.Factory.StartNew(() => Find(keyValues), cancellationToken));
+            if (cancellationToken.IsCancellationRequested)
+                return new ValueTask<TEntity?>(Task.FromCanceled<TEntity?>(cancellationToken));
+
+            return new ValueTask<TEntity?>(Find(keyValues));
         }
 
         public override ValueTask<TEntity?> FindAsync(params object?[]? keyValues)
         {
-            return new ValueTask<TEntity?>(Task<TEntity?>.Factory.StartNew(() => Find(keyValues)));
+            // FindAsync(id, cancellationToken) binds to this overload, and EF takes the token off the end of the values.
+            if (keyValues != null && keyValues.Length == _primaryKeys.Length + 1 && keyValues[keyValues.Length - 1] is CancellationToken cancellationToken)
+                return FindAsync(keyValues.Take(keyValues.Length - 1).ToArray(), cancellationToken);
+
+            return new ValueTask<TEntity?>(Find(keyValues));
         }
 
         public override EntityEntry<TEntity> Add(TEntity entity)
@@ -628,7 +759,7 @@ namespace TestSynonymsDatabase10
 
         public override ValueTask<EntityEntry<TEntity>> AddAsync(TEntity entity, CancellationToken cancellationToken = default)
         {
-            return new ValueTask<EntityEntry<TEntity>>(Task<EntityEntry<TEntity>>.Factory.StartNew(() => Add(entity), cancellationToken));
+            return new ValueTask<EntityEntry<TEntity>>(Add(entity));
         }
 
         public override void AddRange(params TEntity[] entities)
@@ -648,13 +779,15 @@ namespace TestSynonymsDatabase10
         public override Task AddRangeAsync(params TEntity[] entities)
         {
             if (entities == null) throw new ArgumentNullException("entities");
-            return Task.Factory.StartNew(() => AddRange(entities));
+            AddRange(entities);
+            return Task.CompletedTask;
         }
 
         public override Task AddRangeAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
         {
             if (entities == null) throw new ArgumentNullException("entities");
-            return Task.Factory.StartNew(() => AddRange(entities), cancellationToken);
+            AddRange(entities);
+            return Task.CompletedTask;
         }
 
         public override EntityEntry<TEntity> Attach(TEntity entity)
@@ -738,33 +871,34 @@ namespace TestSynonymsDatabase10
 
         IQueryProvider IQueryable.Provider
         {
-            get { return new FakeDbAsyncQueryProvider<TEntity>(_data); }
+            get { return new FakeDbAsyncQueryProvider<TEntity>(Snapshot()); }
         }
 
         IEnumerator IEnumerable.GetEnumerator()
         {
-            return _data.GetEnumerator();
+            return Snapshot().GetEnumerator();
         }
 
         IEnumerator<TEntity> IEnumerable<TEntity>.GetEnumerator()
         {
-            return _data.GetEnumerator();
+            return Snapshot().GetEnumerator();
         }
 
         public override IAsyncEnumerator<TEntity> GetAsyncEnumerator(CancellationToken cancellationToken = default)
         {
-            return new FakeDbAsyncEnumerator<TEntity>(this.AsEnumerable().GetEnumerator());
+            return new FakeDbAsyncEnumerator<TEntity>(Snapshot().GetEnumerator(), cancellationToken);
         }
 
         public void ResetState()
         {
             _data  = new ObservableCollection<TEntity>();
-            _query = _data.AsQueryable();
+            _query = Snapshot().AsQueryable();
         }
 
         public Task ResetStateAsync(CancellationToken cancellationToken = new CancellationToken())
         {
-            return Task.Factory.StartNew(() => ResetState());
+            ResetState();
+            return Task.CompletedTask;
         }
     }
 
@@ -778,23 +912,40 @@ namespace TestSynonymsDatabase10
         {
         }
 
+        private static readonly MethodInfo ExecuteAsTaskMethod =
+            typeof(FakeDbAsyncQueryProvider<TEntity>).GetMethod(nameof(ExecuteAsTask), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        // TResult is a Task<T>, and the expression is the synchronous operator (First, Single, Count, ...) that the async
+        // one was called for. ExecuteAsTask<T>() is reached by reflection only because T is not known here; it never
+        // throws, so the reflection call cannot wrap anything in a TargetInvocationException.
         public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken)
         {
-            var expectedResultType = typeof(TResult).GetGenericArguments()[0];
-            var executionResult = typeof(IQueryProvider)
-                .GetMethods()
-                .First(method => method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod)
-                .MakeGenericMethod(expectedResultType)
-                .Invoke(this, new object[] { expression });
+            var resultType = typeof(TResult).GetGenericArguments()[0];
+            return (TResult) ExecuteAsTaskMethod
+                .MakeGenericMethod(resultType)
+                .Invoke(this, new object[] { expression, cancellationToken })!;
+        }
 
-            return (TResult) (typeof(Task).GetMethod(nameof(Task.FromResult))
-                ?.MakeGenericMethod(expectedResultType)
-                .Invoke(null, new[] { executionResult }))!;
+        // A failure goes into the task, as EF does it, so that awaiting FirstAsync() or SingleAsync() throws the same
+        // InvalidOperationException that First() or Single() would.
+        private Task<T> ExecuteAsTask<T>(Expression expression, CancellationToken cancellationToken)
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<T>(cancellationToken);
+
+            try
+            {
+                return Task.FromResult(Execute<T>(expression));
+            }
+            catch (Exception e)
+            {
+                return Task.FromException<T>(e);
+            }
         }
 
         public IAsyncEnumerator<TEntity> GetAsyncEnumerator(CancellationToken cancellationToken = default)
         {
-            return new FakeDbAsyncEnumerator<TEntity>(this.AsEnumerable().GetEnumerator());
+            return new FakeDbAsyncEnumerator<TEntity>(this.AsEnumerable().GetEnumerator(), cancellationToken);
         }
     }
 
@@ -812,7 +963,7 @@ namespace TestSynonymsDatabase10
 
         public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = new CancellationToken())
         {
-            return new FakeDbAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
+            return new FakeDbAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator(), cancellationToken);
         }
 
         IAsyncEnumerator<T> IAsyncEnumerable<T>.GetAsyncEnumerator(CancellationToken cancellationToken)
@@ -829,10 +980,17 @@ namespace TestSynonymsDatabase10
     public class FakeDbAsyncEnumerator<T> : IAsyncEnumerator<T>
     {
         private readonly IEnumerator<T> _inner;
+        private readonly CancellationToken _cancellationToken;
 
         public FakeDbAsyncEnumerator(IEnumerator<T> inner)
         {
             _inner = inner;
+        }
+
+        public FakeDbAsyncEnumerator(IEnumerator<T> inner, CancellationToken cancellationToken)
+        {
+            _inner             = inner;
+            _cancellationToken = cancellationToken;
         }
 
         public T Current
@@ -842,6 +1000,9 @@ namespace TestSynonymsDatabase10
 
         public ValueTask<bool> MoveNextAsync()
         {
+            if (_cancellationToken.IsCancellationRequested)
+                return new ValueTask<bool>(Task.FromCanceled<bool>(_cancellationToken));
+
             return new ValueTask<bool>(_inner.MoveNext());
         }
 
@@ -920,6 +1081,21 @@ namespace TestSynonymsDatabase10
 
         private static TResult CompileExpressionItem<TResult>(Expression expression)
         {
+            // ExecuteDelete() and ExecuteUpdate() are translated to a single SQL statement that runs in the database.
+            // There is nothing in memory to hand them to, and left alone they fail with an error from inside EF that
+            // explains nothing.
+            if (expression is MethodCallExpression call &&
+                call.Method.DeclaringType != null &&
+                call.Method.DeclaringType.Namespace == "Microsoft.EntityFrameworkCore" &&
+                (call.Method.Name == "ExecuteDelete" || call.Method.Name == "ExecuteUpdate"))
+            {
+                throw new NotSupportedException(
+                    "This is a Fake DbSet, so " + call.Method.Name + "() is not supported. It is translated to a single SQL " +
+                    "statement that runs in the database, and the fake has no database to run it in. Load the entities and " +
+                    "remove or change them instead, or put the bulk operation behind your own interface and fake that " +
+                    "interface, or write an integration test against a real database.");
+            }
+
             var visitor = new FakeExpressionVisitor();
             var body = visitor.Visit(expression);
             var f = Expression.Lambda<Func<TResult>>(body ?? throw new InvalidOperationException(string.Format("{0} is null", nameof(body))), (IEnumerable<ParameterExpression>?) null);

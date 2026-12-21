@@ -726,13 +726,16 @@ namespace Tester.Integration.Ef6.Northwind
         public Task<int> SaveChangesAsync()
         {
             ++SaveChangesCount;
-            return Task<int>.Factory.StartNew(() => 1);
+            return Task.FromResult(1);
         }
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
         {
             ++SaveChangesCount;
-            return Task<int>.Factory.StartNew(() => 1, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<int>(cancellationToken);
+
+            return Task.FromResult(1);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -788,127 +791,127 @@ namespace Tester.Integration.Ef6.Northwind
 
         // Stored Procedures
 
-        public List<CustOrderHistReturnModel> CustOrderHist(string customerId)
+        public virtual List<CustOrderHistReturnModel> CustOrderHist(string customerId)
         {
             int procResult;
             return CustOrderHist(customerId, out procResult);
         }
 
-        public List<CustOrderHistReturnModel> CustOrderHist(string customerId, out int procResult)
+        public virtual List<CustOrderHistReturnModel> CustOrderHist(string customerId, out int procResult)
         {
             procResult = 0;
             return new List<CustOrderHistReturnModel>();
         }
 
-        public Task<List<CustOrderHistReturnModel>> CustOrderHistAsync(string customerId, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<CustOrderHistReturnModel>> CustOrderHistAsync(string customerId, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(CustOrderHist(customerId, out procResult));
         }
 
-        public List<CustOrdersDetailReturnModel> CustOrdersDetail(int? orderId = null)
+        public virtual List<CustOrdersDetailReturnModel> CustOrdersDetail(int? orderId = null)
         {
             int procResult;
             return CustOrdersDetail(orderId, out procResult);
         }
 
-        public List<CustOrdersDetailReturnModel> CustOrdersDetail(int? orderId, out int procResult)
+        public virtual List<CustOrdersDetailReturnModel> CustOrdersDetail(int? orderId, out int procResult)
         {
             procResult = 0;
             return new List<CustOrdersDetailReturnModel>();
         }
 
-        public Task<List<CustOrdersDetailReturnModel>> CustOrdersDetailAsync(int? orderId = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<CustOrdersDetailReturnModel>> CustOrdersDetailAsync(int? orderId = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(CustOrdersDetail(orderId, out procResult));
         }
 
-        public List<CustOrdersOrdersReturnModel> CustOrdersOrders(string customerId)
+        public virtual List<CustOrdersOrdersReturnModel> CustOrdersOrders(string customerId)
         {
             int procResult;
             return CustOrdersOrders(customerId, out procResult);
         }
 
-        public List<CustOrdersOrdersReturnModel> CustOrdersOrders(string customerId, out int procResult)
+        public virtual List<CustOrdersOrdersReturnModel> CustOrdersOrders(string customerId, out int procResult)
         {
             procResult = 0;
             return new List<CustOrdersOrdersReturnModel>();
         }
 
-        public Task<List<CustOrdersOrdersReturnModel>> CustOrdersOrdersAsync(string customerId, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<CustOrdersOrdersReturnModel>> CustOrdersOrdersAsync(string customerId, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(CustOrdersOrders(customerId, out procResult));
         }
 
-        public List<EmployeeSalesByCountryReturnModel> EmployeeSalesByCountry(DateTime? beginningDate = null, DateTime? endingDate = null)
+        public virtual List<EmployeeSalesByCountryReturnModel> EmployeeSalesByCountry(DateTime? beginningDate = null, DateTime? endingDate = null)
         {
             int procResult;
             return EmployeeSalesByCountry(beginningDate, endingDate, out procResult);
         }
 
-        public List<EmployeeSalesByCountryReturnModel> EmployeeSalesByCountry(DateTime? beginningDate, DateTime? endingDate, out int procResult)
+        public virtual List<EmployeeSalesByCountryReturnModel> EmployeeSalesByCountry(DateTime? beginningDate, DateTime? endingDate, out int procResult)
         {
             procResult = 0;
             return new List<EmployeeSalesByCountryReturnModel>();
         }
 
-        public Task<List<EmployeeSalesByCountryReturnModel>> EmployeeSalesByCountryAsync(DateTime? beginningDate = null, DateTime? endingDate = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<EmployeeSalesByCountryReturnModel>> EmployeeSalesByCountryAsync(DateTime? beginningDate = null, DateTime? endingDate = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(EmployeeSalesByCountry(beginningDate, endingDate, out procResult));
         }
 
-        public List<SalesByCategoryReturnModel> SalesByCategory(string categoryName, string ordYear = "1998")
+        public virtual List<SalesByCategoryReturnModel> SalesByCategory(string categoryName, string ordYear = "1998")
         {
             int procResult;
             return SalesByCategory(categoryName, ordYear, out procResult);
         }
 
-        public List<SalesByCategoryReturnModel> SalesByCategory(string categoryName, string ordYear, out int procResult)
+        public virtual List<SalesByCategoryReturnModel> SalesByCategory(string categoryName, string ordYear, out int procResult)
         {
             procResult = 0;
             return new List<SalesByCategoryReturnModel>();
         }
 
-        public Task<List<SalesByCategoryReturnModel>> SalesByCategoryAsync(string categoryName, string ordYear = "1998", CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<SalesByCategoryReturnModel>> SalesByCategoryAsync(string categoryName, string ordYear = "1998", CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(SalesByCategory(categoryName, ordYear, out procResult));
         }
 
-        public List<SalesByYearReturnModel> SalesByYear(DateTime? beginningDate = null, DateTime? endingDate = null)
+        public virtual List<SalesByYearReturnModel> SalesByYear(DateTime? beginningDate = null, DateTime? endingDate = null)
         {
             int procResult;
             return SalesByYear(beginningDate, endingDate, out procResult);
         }
 
-        public List<SalesByYearReturnModel> SalesByYear(DateTime? beginningDate, DateTime? endingDate, out int procResult)
+        public virtual List<SalesByYearReturnModel> SalesByYear(DateTime? beginningDate, DateTime? endingDate, out int procResult)
         {
             procResult = 0;
             return new List<SalesByYearReturnModel>();
         }
 
-        public Task<List<SalesByYearReturnModel>> SalesByYearAsync(DateTime? beginningDate = null, DateTime? endingDate = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<SalesByYearReturnModel>> SalesByYearAsync(DateTime? beginningDate = null, DateTime? endingDate = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(SalesByYear(beginningDate, endingDate, out procResult));
         }
 
-        public List<TenMostExpensiveProductsReturnModel> TenMostExpensiveProducts()
+        public virtual List<TenMostExpensiveProductsReturnModel> TenMostExpensiveProducts()
         {
             int procResult;
             return TenMostExpensiveProducts(out procResult);
         }
 
-        public List<TenMostExpensiveProductsReturnModel> TenMostExpensiveProducts(out int procResult)
+        public virtual List<TenMostExpensiveProductsReturnModel> TenMostExpensiveProducts(out int procResult)
         {
             procResult = 0;
             return new List<TenMostExpensiveProductsReturnModel>();
         }
 
-        public Task<List<TenMostExpensiveProductsReturnModel>> TenMostExpensiveProductsAsync(CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<List<TenMostExpensiveProductsReturnModel>> TenMostExpensiveProductsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             int procResult;
             return Task.FromResult(TenMostExpensiveProducts(out procResult));
@@ -946,41 +949,53 @@ namespace Tester.Integration.Ef6.Northwind
         {
             _primaryKeys = Array.Empty<PropertyInfo>();
             _data = new ObservableCollection<TEntity>();
-            _query = _data.AsQueryable();
+            _query = Snapshot().AsQueryable();
         }
 
         public FakeDbSet(params string[] primaryKeys)
         {
-            _primaryKeys = typeof(TEntity).GetProperties().Where(x => primaryKeys.Contains(x.Name)).ToArray();
+            // Kept in the order the names are given, which is the order of the key. Find() is passed its values in that
+            // order, and it is not always the order the properties are declared in.
+            var properties = typeof(TEntity).GetProperties();
+            _primaryKeys = primaryKeys
+                .Select(name => properties.FirstOrDefault(x => x.Name == name))
+                .Where(x => x != null)
+                .ToArray();
             _data = new ObservableCollection<TEntity>();
-            _query = _data.AsQueryable();
+            _query = Snapshot().AsQueryable();
+        }
+
+        // A copy of the rows, taken when enumeration starts. EF reads its rows from the database, so code can add to or
+        // remove from a DbSet while it loops over a query on that DbSet. Enumerating the live collection instead would
+        // throw "Collection was modified".
+        private IEnumerable<TEntity> Snapshot()
+        {
+            foreach (var entity in _data.ToArray())
+                yield return entity;
         }
 
         public override TEntity Find(params object[] keyValues)
         {
-            if (_primaryKeys == null)
-                throw new ArgumentException("No primary keys defined");
             if (keyValues.Length != _primaryKeys.Length)
                 throw new ArgumentException("Incorrect number of keys passed to Find method");
 
-            var keyQuery = this.AsQueryable();
-            keyQuery = keyValues
-                .Select((t, i) => i)
-                .Aggregate(keyQuery,
-                    (current, x) =>
-                        current.Where(entity => _primaryKeys[x].GetValue(entity, null).Equals(keyValues[x])));
-
-            return keyQuery.SingleOrDefault();
+            return _data.SingleOrDefault(entity =>
+                _primaryKeys.Select((key, i) => Equals(key.GetValue(entity, null), keyValues[i])).All(x => x));
         }
 
+        // Completed synchronously. Running Find() on the thread pool meant that calls which were not awaited one at a
+        // time read the collection from several threads at once.
         public override Task<TEntity> FindAsync(CancellationToken cancellationToken, params object[] keyValues)
         {
-            return Task<TEntity>.Factory.StartNew(() => Find(keyValues), cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<TEntity>(cancellationToken);
+
+            return Task.FromResult(Find(keyValues));
         }
 
         public override Task<TEntity> FindAsync(params object[] keyValues)
         {
-            return Task<TEntity>.Factory.StartNew(() => Find(keyValues));
+            return Task.FromResult(Find(keyValues));
         }
 
         public override IEnumerable<TEntity> AddRange(IEnumerable<TEntity> entities)
@@ -1058,17 +1073,17 @@ namespace Tester.Integration.Ef6.Northwind
 
         IEnumerator IEnumerable.GetEnumerator()
         {
-            return _data.GetEnumerator();
+            return Snapshot().GetEnumerator();
         }
 
         IEnumerator<TEntity> IEnumerable<TEntity>.GetEnumerator()
         {
-            return _data.GetEnumerator();
+            return Snapshot().GetEnumerator();
         }
 
         IDbAsyncEnumerator<TEntity> IDbAsyncEnumerable<TEntity>.GetAsyncEnumerator()
         {
-            return new FakeDbAsyncEnumerator<TEntity>(_data.GetEnumerator());
+            return new FakeDbAsyncEnumerator<TEntity>(Snapshot().GetEnumerator());
         }
     }
 

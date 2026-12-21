@@ -630,13 +630,16 @@ namespace Efrpg.PostgreSQL
         public Task<int> SaveChangesAsync()
         {
             ++SaveChangesCount;
-            return Task<int>.Factory.StartNew(() => 1);
+            return Task.FromResult(1);
         }
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
         {
             ++SaveChangesCount;
-            return Task<int>.Factory.StartNew(() => 1, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<int>(cancellationToken);
+
+            return Task.FromResult(1);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -692,12 +695,12 @@ namespace Efrpg.PostgreSQL
 
         // Stored Procedures
 
-        public int TouchParent(int? keyOne = null, int? keyTwo = null)
+        public virtual int TouchParent(int? keyOne = null, int? keyTwo = null)
         {
             return 0;
         }
 
-        public Task<int> TouchParentAsync(int? keyOne = null, int? keyTwo = null, CancellationToken cancellationToken = default(CancellationToken))
+        public virtual Task<int> TouchParentAsync(int? keyOne = null, int? keyTwo = null, CancellationToken cancellationToken = default(CancellationToken))
         {
             return Task.FromResult(0);
         }
@@ -705,25 +708,25 @@ namespace Efrpg.PostgreSQL
         // Table Valued Functions
 
         [DbFunction("MyEf6DbContext", "all_parents")]
-        public IQueryable<AllParentsReturnModel> AllParents()
+        public virtual IQueryable<AllParentsReturnModel> AllParents()
         {
             return new List<AllParentsReturnModel>().AsQueryable();
         }
 
         [DbFunction("MyEf6DbContext", "children_of")]
-        public IQueryable<ChildrenOfReturnModel> ChildrenOf(int? parentKeyOne = null, int? parentKeyTwo = null)
+        public virtual IQueryable<ChildrenOfReturnModel> ChildrenOf(int? parentKeyOne = null, int? parentKeyTwo = null)
         {
             return new List<ChildrenOfReturnModel>().AsQueryable();
         }
 
         [DbFunction("MyEf6DbContext", "count_children")]
-        public IQueryable<CountChildrenReturnModel> CountChildren(int? parentKeyOne, ref int? runningTotal)
+        public virtual IQueryable<CountChildrenReturnModel> CountChildren(int? parentKeyOne, ref int? runningTotal)
         {
             return new List<CountChildrenReturnModel>().AsQueryable();
         }
 
         [DbFunction("MyEf6DbContext", "parent_names")]
-        public IQueryable<ParentNamesReturnModel> ParentNames()
+        public virtual IQueryable<ParentNamesReturnModel> ParentNames()
         {
             return new List<ParentNamesReturnModel>().AsQueryable();
         }
@@ -731,37 +734,37 @@ namespace Efrpg.PostgreSQL
         // Scalar Valued Functions
 
         // another.schema_scoped
-        public int another_SchemaScoped(int? n = null)
+        public virtual int another_SchemaScoped(int? n = null)
         {
             return default(int);
         }
 
         // public.child_composite_stamp
-        public string ChildCompositeStamp()
+        public virtual string ChildCompositeStamp()
         {
             return default(string);
         }
 
         // public.is_high_value
-        public bool IsHighValue(decimal? value, decimal? threshold = 1000m)
+        public virtual bool IsHighValue(decimal? value, decimal? threshold = 1000m)
         {
             return default(bool);
         }
 
         // public.line_total
-        public decimal LineTotal(int? quantity = null, decimal? unitPrice = null)
+        public virtual decimal LineTotal(int? quantity = null, decimal? unitPrice = null)
         {
             return default(decimal);
         }
 
         // public.no_parameters
-        public int NoParameters()
+        public virtual int NoParameters()
         {
             return default(int);
         }
 
         // public.split_name
-        public string SplitName(string wholeName)
+        public virtual string SplitName(string wholeName)
         {
             return default(string);
         }
@@ -798,41 +801,53 @@ namespace Efrpg.PostgreSQL
         {
             _primaryKeys = Array.Empty<PropertyInfo>();
             _data = new ObservableCollection<TEntity>();
-            _query = _data.AsQueryable();
+            _query = Snapshot().AsQueryable();
         }
 
         public FakeDbSet(params string[] primaryKeys)
         {
-            _primaryKeys = typeof(TEntity).GetProperties().Where(x => primaryKeys.Contains(x.Name)).ToArray();
+            // Kept in the order the names are given, which is the order of the key. Find() is passed its values in that
+            // order, and it is not always the order the properties are declared in.
+            var properties = typeof(TEntity).GetProperties();
+            _primaryKeys = primaryKeys
+                .Select(name => properties.FirstOrDefault(x => x.Name == name))
+                .Where(x => x != null)
+                .ToArray();
             _data = new ObservableCollection<TEntity>();
-            _query = _data.AsQueryable();
+            _query = Snapshot().AsQueryable();
+        }
+
+        // A copy of the rows, taken when enumeration starts. EF reads its rows from the database, so code can add to or
+        // remove from a DbSet while it loops over a query on that DbSet. Enumerating the live collection instead would
+        // throw "Collection was modified".
+        private IEnumerable<TEntity> Snapshot()
+        {
+            foreach (var entity in _data.ToArray())
+                yield return entity;
         }
 
         public override TEntity Find(params object[] keyValues)
         {
-            if (_primaryKeys == null)
-                throw new ArgumentException("No primary keys defined");
             if (keyValues.Length != _primaryKeys.Length)
                 throw new ArgumentException("Incorrect number of keys passed to Find method");
 
-            var keyQuery = this.AsQueryable();
-            keyQuery = keyValues
-                .Select((t, i) => i)
-                .Aggregate(keyQuery,
-                    (current, x) =>
-                        current.Where(entity => _primaryKeys[x].GetValue(entity, null).Equals(keyValues[x])));
-
-            return keyQuery.SingleOrDefault();
+            return _data.SingleOrDefault(entity =>
+                _primaryKeys.Select((key, i) => Equals(key.GetValue(entity, null), keyValues[i])).All(x => x));
         }
 
+        // Completed synchronously. Running Find() on the thread pool meant that calls which were not awaited one at a
+        // time read the collection from several threads at once.
         public override Task<TEntity> FindAsync(CancellationToken cancellationToken, params object[] keyValues)
         {
-            return Task<TEntity>.Factory.StartNew(() => Find(keyValues), cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<TEntity>(cancellationToken);
+
+            return Task.FromResult(Find(keyValues));
         }
 
         public override Task<TEntity> FindAsync(params object[] keyValues)
         {
-            return Task<TEntity>.Factory.StartNew(() => Find(keyValues));
+            return Task.FromResult(Find(keyValues));
         }
 
         public override IEnumerable<TEntity> AddRange(IEnumerable<TEntity> entities)
@@ -910,17 +925,17 @@ namespace Efrpg.PostgreSQL
 
         IEnumerator IEnumerable.GetEnumerator()
         {
-            return _data.GetEnumerator();
+            return Snapshot().GetEnumerator();
         }
 
         IEnumerator<TEntity> IEnumerable<TEntity>.GetEnumerator()
         {
-            return _data.GetEnumerator();
+            return Snapshot().GetEnumerator();
         }
 
         IDbAsyncEnumerator<TEntity> IDbAsyncEnumerable<TEntity>.GetAsyncEnumerator()
         {
-            return new FakeDbAsyncEnumerator<TEntity>(_data.GetEnumerator());
+            return new FakeDbAsyncEnumerator<TEntity>(Snapshot().GetEnumerator());
         }
     }
 

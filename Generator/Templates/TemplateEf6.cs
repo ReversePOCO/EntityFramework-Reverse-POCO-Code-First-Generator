@@ -884,21 +884,6 @@ using {{this}};{{#newline}}
         if (keyValues.Length != _primaryKeys.Length){{#newline}}
             throw new ArgumentException(""Incorrect number of keys passed to Find method"");{{#newline}}{{#newline}}
 
-        // EF throws for a key value of the wrong type, where comparing with Equals() would quietly find nothing.{{#newline}}
-        // Find(1) on a long key is the usual way to hit it.{{#newline}}
-        for (var i = 0; i < keyValues.Length; i++){{#newline}}
-        {{{#newline}}
-            if (keyValues[i] == null){{#newline}}
-                continue;{{#newline}}{{#newline}}
-
-            var keyType   = Nullable.GetUnderlyingType(_primaryKeys[i].PropertyType) ?? _primaryKeys[i].PropertyType;{{#newline}}
-            var valueType = keyValues[i].GetType();{{#newline}}
-            if (!keyType.IsAssignableFrom(valueType)){{#newline}}
-                throw new ArgumentException({{#newline}}
-                    ""The key value at position "" + i + "" of the call to 'DbSet<"" + typeof(TEntity).Name + "">.Find' was of type '"" +{{#newline}}
-                    valueType.Name + ""', which does not match the property type of '"" + keyType.Name + ""'."");{{#newline}}
-        }{{#newline}}{{#newline}}
-
         return _data.SingleOrDefault(entity =>{{#newline}}
             _primaryKeys.Select((key, i) => Equals(key.GetValue(entity, null), keyValues[i])).All(x => x));{{#newline}}
     }{{#newline}}{{#newline}}

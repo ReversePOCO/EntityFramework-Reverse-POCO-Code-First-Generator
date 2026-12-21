@@ -65,9 +65,11 @@ namespace Tester.Integration.Ef6
         }
 
         [Test]
-        public void Find_KeyValueOfTheWrongType_ThrowsArgumentException()
+        public void Find_KeyValueOfTheWrongType_ReturnsNull()
         {
-            Assert.That(() => _fake.Categories.Find(2L), Throws.ArgumentException);
+            var result = _fake.Categories.Find(2L);
+
+            Assert.That(result, Is.Null);
         }
 
         [Test]
