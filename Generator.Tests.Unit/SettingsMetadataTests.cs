@@ -33,6 +33,8 @@ namespace Generator.Tests.Unit
 
         private static readonly Regex Assignment = new Regex(@"^\s*(//\s*)?Settings\.(?<name>\w+)\s*=(?!=)");
 
+        private static readonly Regex SettingDeclaration = new Regex(@"^\s*public static .*?\b(?<name>\w+)\s*=(?!=|>)");
+
         [Test]
         public void DatabaseTt_EverySettingItAssignsIsInTheMetadata()
         {
@@ -145,6 +147,39 @@ namespace Generator.Tests.Unit
                     "Generator/Settings.cs and in the footer of BuildTT/BuildTT.cs, then run BuildTT:" +
                     Environment.NewLine + string.Join(Environment.NewLine, gaps));
             }
+        }
+
+        /// <summary>
+        ///     The comment on a setting is written twice, in Generator/Settings.cs and in BuildTT.cs for the templates, and
+        ///     only the second reaches a user. AddParameterlessConstructorToDbContext lost its "EF6 only" from the first
+        ///     when EF Core began to honour it, and every shipped template went on saying it.
+        /// </summary>
+        [TestCase("Database.tt")]
+        [TestCase("Northwind.tt")]
+        public void Template_SettingForOnlyOneEf_IsForOnlyOneEfInSettingsCsToo(string template)
+        {
+            var inSettings = OnlyOneEf(Path.Combine(RepositoryRoot(), "Generator", "Settings.cs"), SettingDeclaration);
+            var inTemplate = OnlyOneEf(Path.Combine(RepositoryRoot(), TemplateFolder, template), Assignment);
+
+            var different = inTemplate
+                .Where(x => inSettings.ContainsKey(x.Key) && inSettings[x.Key] != x.Value)
+                .Select(x => string.Format("{0} says \"{1}\", Settings.cs says \"{2}\"", x.Key, x.Value, inSettings[x.Key]))
+                .ToList();
+
+            Assert.That(inTemplate, Is.Not.Empty);
+            Assert.That(different, Is.Empty, template + " and Generator/Settings.cs disagree on which EF these settings are for");
+        }
+
+        /// <summary>
+        ///     Each setting in the file, with the "EF6 only" or "EFCore only" of its trailing comment, or an empty string.
+        /// </summary>
+        private static Dictionary<string, string> OnlyOneEf(string path, Regex setting)
+        {
+            return File.ReadAllLines(path)
+                .Select(line => new { Name = setting.Match(line), Only = Regex.Match(line, @"//.*?\bEF ?(?<ef>6|Core) only\b") })
+                .Where(x => x.Name.Success)
+                .GroupBy(x => x.Name.Groups["name"].Value)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Only.Success ? "EF " + x.Only.Groups["ef"].Value + " only" : "").First());
         }
 
         /// <summary>

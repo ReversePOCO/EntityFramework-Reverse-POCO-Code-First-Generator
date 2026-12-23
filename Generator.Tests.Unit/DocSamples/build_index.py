@@ -47,7 +47,7 @@ M = {
  "DbContextBaseClass":("Settings.DbContextBaseClass","What the context inherits from, e.g. IdentityDbContext"),
  "DbContextInterfaceBaseClasses":("Settings.DbContextBaseClass#extra-interfaces","What the interface extends"),
  "OnConfiguration":("Settings.OnConfiguration","**EF Core.** Connection string, IConfiguration, or nothing"),
- "AddParameterlessConstructorToDbContext":("Settings.AddParameterlessConstructorToDbContext","**EF 6.** Whether a parameterless constructor is generated"),
+ "AddParameterlessConstructorToDbContext":("Settings.AddParameterlessConstructorToDbContext","Whether a parameterless constructor is generated"),
  "UseInheritedBaseInterfaceFunctions":("Settings.AddParameterlessConstructorToDbContext#settingsuseinheritedbaseinterfacefunctions","Take the interface members from a base interface instead"),
  "AddIDbContextFactory":("Settings.AddIDbContextFactory","Generates the factory `dotnet ef` looks for"),
  "AddUnitTestingDbContext":("Settings.AddUnitTestingDbContext","Generates FakeDbContext and FakeDbSet"),

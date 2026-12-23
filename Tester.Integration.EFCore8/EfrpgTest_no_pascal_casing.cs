@@ -3391,8 +3391,8 @@ namespace V8_Efrpg_Test
     // FinancialInstitutionOffice
     public class FinancialInstitutionOffice
     {
-        public Guid Code { get; set; } // Code
-        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key via unique index UniqueOfficeName_FinancialInstitutionOffice)
+        public Guid Code { get; set; } // Code (Primary key)
+        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key)
         public string OfficeName { get; set; } // OfficeName (length: 200)
     }
 
@@ -5220,9 +5220,9 @@ namespace V8_Efrpg_Test
         public void Configure(EntityTypeBuilder<FinancialInstitutionOffice> builder)
         {
             builder.ToTable("FinancialInstitutionOffice", "dbo");
-            builder.HasKey(x => x.FinancialInstitutionCode);
+            builder.HasKey(x => new { x.Code, x.FinancialInstitutionCode });
 
-            builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired();
+            builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar(200)").IsRequired(false).HasMaxLength(200);
 

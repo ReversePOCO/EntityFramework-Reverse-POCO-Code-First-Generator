@@ -73,7 +73,7 @@
         public static string DbContextInterfaceBaseClasses = "IDisposable"; // Specify what the base classes are for your database context interface
         public static string DbContextBaseClass = "DbContext"; // Specify what the base class is for your DbContext. For ASP.NET Identity use "IdentityDbContext<ApplicationUser>";
         public static OnConfiguration OnConfiguration = OnConfiguration.ConnectionString; // Configuration, ConnectionString, Omit. EFCore only. Determines the code generated within DbContext.OnConfiguration(). Please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Settings.OnConfiguration
-        public static bool AddParameterlessConstructorToDbContext = true; // If true, then DbContext will have a default (parameter-less) constructor which automatically passes in the connection string name, if false then no parameter-less constructor will be created.
+        public static bool AddParameterlessConstructorToDbContext = true; // If true, then DbContext will have a default (parameter-less) constructor, which for EF6 passes in the connection string name. If false, then no parameter-less constructor will be created.
         public static string ConfigurationClassName = "Configuration"; // Configuration, Mapping, Map, etc. This is appended to the Poco class name to configure the mappings.
         public static string EntityClassesModifiers = "public"; // "public partial";
         public static string ConfigurationClassesModifiers = "public"; // "public partial";
@@ -410,8 +410,26 @@
                 // Only prepend the cast if it isn't already present, otherwise a column whose enum
                 // type is configured via more than one mechanism ends up double-cast: (Type) (Type) 0
                 var cast = "(" + enumDefinition.EnumType + ")";
-                if (!string.IsNullOrEmpty(column.Default) && !column.Default.StartsWith(cast, StringComparison.Ordinal))
-                    column.Default = cast + " " + column.Default;
+                if (string.IsNullOrEmpty(column.Default) || column.Default.StartsWith(cast, StringComparison.Ordinal) ||
+                    column.Default.StartsWith(enumDefinition.EnumType + ".", StringComparison.Ordinal))
+                    return;
+
+                if (column.Default.EndsWith("\"", StringComparison.Ordinal))
+                {
+                    // Text cannot be cast to an enum. EF stores the name of the member in a text column, or its number.
+                    var text = column.Default.TrimStart('@').Trim('"');
+                    int number;
+                    if (!int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number))
+                    {
+                        var member = EnumBuilder.MemberName(text);
+                        column.Default = member.Length > 0 ? enumDefinition.EnumType + "." + member : string.Empty;
+                        return;
+                    }
+
+                    column.Default = number.ToString(CultureInfo.InvariantCulture);
+                }
+
+                column.Default = cast + " " + (column.Default[0] == '-' ? "(" + column.Default + ")" : column.Default); // (Type) -1 is a subtraction
             }
         }
 
@@ -1506,6 +1524,7 @@
         public bool OverrideModifier = false; // Adds 'override' to the property declaration
         public List<string> Attributes = new List<string>(); // List of attributes to add to this columns poco property
         public bool Hidden; // If true, does not generate any code for this column.
+        public bool IsShadowProperty; // Hidden, but part of a foreign key, which EF Core maps without a property on the entity.
         public bool ExistsInBaseClass; // If true, does not generate the property for this column as it will exist in a base class
 
         public int Scale;
@@ -1661,17 +1680,15 @@
 
             // PostgreSQL reports a column default with its type cast attached: 'Hello world'::character varying,
             // NULL::character varying, '{}'::text[]. The cast has to come off before the value becomes C#, or it
-            // ends up inside the generated string literal - and before the unicode prefix strip below, which would
-            // otherwise read NULL::character varying as an N-prefixed literal and eat the leading N. Only
-            // PostgreSQL: in T-SQL :: is a static method call, as in hierarchyid::GetRoot().
+            // ends up inside the generated string literal. Only PostgreSQL: in T-SQL :: is a static method call, as in
+            // hierarchyid::GetRoot().
             var isPostgres = Settings.DatabaseType == DatabaseType.PostgreSQL;
             var rawDefault = Default;
             if (isPostgres)
                 Default = StripPostgresCast(Default);
 
-            // Remove unicode prefix
-            if (IsUnicode && Default.StartsWith("N") &&
-                !Default.Equals("NULL", StringComparison.InvariantCultureIgnoreCase))
+            // Remove unicode prefix. MySQL reports a literal without its quotes, so there a leading N is part of the value
+            if (IsUnicode && Settings.DatabaseType != DatabaseType.MySql && Default.StartsWith("N'", StringComparison.Ordinal))
                 Default = Default.Substring(1, Default.Length - 1);
 
             // Save raw SQL default (brackets and unicode prefix removed) before C# conversion. PostgreSQL keeps
@@ -1717,6 +1734,7 @@
             }
 
             var quotedLiteral = QuotedLiteral.Match(Default);
+            var isBitLiteral = quotedLiteral.Success && char.ToLowerInvariant(Default[0]) == 'b';
             if (quotedLiteral.Success)
                 Default = string.Format("\"{0}\"", quotedLiteral.Groups["value"].Value.Replace("''", "'"));
 
@@ -1726,6 +1744,12 @@
             switch (lowerPropertyType)
             {
                 case "bool":
+                    if (lower == "null")
+                    {
+                        DefaultSql = string.Empty;
+                        Default = string.Empty;
+                        break;
+                    }
                     Default = (Default == "0" || lower == "\"0\"" || lower == "\"false\"" || lower == "false") ? "false" : "true";
                     break;
 
@@ -1740,7 +1764,7 @@
                     // MySQL reports a literal unquoted, so there a leading double quote is part of the value
                     if (Default.First() != '"' || (Settings.DatabaseType == DatabaseType.MySql && !quotedLiteral.Success))
                         Default = string.Format("\"{0}\"", Default);
-                    if (Default.Contains('\\') || Default.Contains('\r') || Default.Contains('\n'))
+                    if (Default.IndexOfAny(new[] { '\\', '\r', '\n', '\u0085', '\u2028', '\u2029' }) >= 0)
                         Default = string.Format("@\"{0}\"",
                             Default.Substring(1, Default.Length - 2)
                                 .Replace("\"", "\"\"")); // #893 A verbatim literal escapes a double quote by doubling it
@@ -1761,6 +1785,17 @@
                 case "system.guid":
                     if (Default.First() == '\"' && Default.Last() == '\"' && Default.Length > 2)
                         Default = Default.Substring(1, Default.Length - 2);
+                    if (isBitLiteral)
+                        Default = BitLiteral.IsMatch(Default) ? Convert.ToUInt64(Default, 2).ToString(CultureInfo.InvariantCulture) : string.Empty;
+                    if (lowerPropertyType == "double" || lowerPropertyType == "float" || lowerPropertyType == "decimal")
+                    {
+                        Default = CompleteDecimalPoint(Default);
+                        if (NotANumber.IsMatch(Default))
+                        {
+                            HasDefaultValueSql = DefaultSql;
+                            Default = string.Empty;
+                        }
+                    }
                     break;
 
                 case "byte[]":
@@ -1769,6 +1804,18 @@
                 case "nettopologysuite.geometries.point":
                 case "nettopologysuite.geometries.geometry":
                     DefaultSql = string.Empty;
+                    Default = string.Empty;
+                    break;
+
+                default:
+                    // inet, bit, tsvector, hierarchyid and the like. A number is the only literal C# could assign to any of
+                    // them, and only to oid or tinyint.
+                    if (NumericLiteral.IsMatch(Default))
+                        break;
+                    if (lower == "null")
+                        DefaultSql = string.Empty;
+                    else
+                        HasDefaultValueSql = DefaultSql;
                     Default = string.Empty;
                     break;
             }
@@ -1785,19 +1832,19 @@
             {
                 case "long":
                     long l;
-                    if (!long.TryParse(Default, out l))
+                    if (!long.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out l))
                         Default = string.Empty;
                     break;
 
                 case "short":
                     short s;
-                    if (!short.TryParse(Default, out s))
+                    if (!short.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out s))
                         Default = string.Empty;
                     break;
 
                 case "int":
                     int i;
-                    if (!int.TryParse(Default, out i))
+                    if (!int.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out i))
                         Default = string.Empty;
                     break;
 
@@ -1838,23 +1885,21 @@
 
                 case "double":
                     double d;
-                    if (!double.TryParse(Default, out d))
+                    if (!double.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                         Default = string.Empty;
-                    if (Default.ToLowerInvariant().EndsWith("."))
-                        Default += "0";
                     break;
 
                 case "float":
                     float f;
-                    if (!float.TryParse(Default, out f))
+                    if (!float.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out f))
                         Default = string.Empty;
-                    if (!Default.ToLowerInvariant().EndsWith("f"))
+                    else
                         Default += "f";
                     break;
 
                 case "decimal":
                     decimal dec;
-                    if (!decimal.TryParse(Default, out dec))
+                    if (!decimal.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out dec))
                         Default = string.Empty;
                     else
                         Default += "m";
@@ -1862,7 +1907,7 @@
 
                 case "byte":
                     byte b;
-                    if (!byte.TryParse(Default, out b))
+                    if (!byte.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out b))
                         Default = string.Empty;
                     break;
 
@@ -1925,12 +1970,23 @@
 
         private static readonly Regex NumericLiteral = new Regex(@"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$");
         private static readonly Regex HexLiteral     = new Regex(@"^0[xX][0-9A-Fa-f]*$");
+        private static readonly Regex BitLiteral     = new Regex(@"^[01]{1,64}$");
+        private static readonly Regex NotANumber     = new Regex(@"^[+-]?(?:nan|inf|infinity)$", RegexOptions.IgnoreCase);
+        private static readonly Regex TrailingPoint  = new Regex(@"\.(?!\d)");
 
         // What a MySQL default looks like when it is an expression: a function call or a date keyword. Only used
         // with an efrpg older than 1.2.0, which does not pass on the catalogue's own DEFAULT_GENERATED flag.
         private static readonly Regex MySqlExpressionText =
             new Regex(@"^(?:[A-Za-z_][\w$.]*\s*\(.*\)|current_(?:timestamp|date|time)|localtime(?:stamp)?)$",
                 RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        /// <summary>
+        ///     SQL accepts 1. and 1.e3 as numbers. C# needs a digit after the point.
+        /// </summary>
+        public static string CompleteDecimalPoint(string number)
+        {
+            return TrailingPoint.Replace(number, ".0");
+        }
 
         /// <summary>
         ///     True when the default is SQL to be run by the database rather than a literal value.
@@ -2077,7 +2133,7 @@
             switch (elementType.ToLowerInvariant())
             {
                 case "string":
-                    return "\"" + element.Replace("\"", "\\\"") + "\"";
+                    return "\"" + CSharpString.Escape(element) + "\"";
 
                 case "int":
                 case "long":
@@ -2203,6 +2259,30 @@
         InSummaryBlock,
         AtEndOfField
     };
+    /// <summary>
+    ///     Escapes text from the database for the C# string literal it is about to be written into. A quoted identifier or
+    ///     a row of data can hold any character, including the quote that would end the literal.
+    /// </summary>
+    public static class CSharpString
+    {
+        /// <summary>
+        ///     For between the quotes of an ordinary literal.
+        /// </summary>
+        public static string Escape(string value)
+        {
+            // C# also ends a line at the last three, and a literal cannot run over the end of one
+            return value?.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n")
+                .Replace("\u0085", "\\u0085").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
+        }
+
+        /// <summary>
+        ///     For between the quotes of a verbatim literal, where a quote is the only character that needs it.
+        /// </summary>
+        public static string EscapeVerbatim(string value)
+        {
+            return value?.Replace("\"", "\"\"");
+        }
+    }
     // Parallel copy of the enum the dotnet tool declares. The two must stay identical: the value crosses
     // the process boundary by name, never by ordinal.
     public enum DatabaseType
@@ -3221,17 +3301,17 @@
                             ? sp.WriteStoredProcFunctionCallSql()
                             : sp.ReturnModels.Count == 1
                             ? // exec
-                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()).Trim()
-                            : string.Format("[{0}].[{1}]", sp.Schema.DbName, sp.DbName),
+                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()).Trim()
+                            : string.Format("[{0}].[{1}]", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName)),
                         !returnsProcResult
                             ? sp.WriteStoredProcFunctionCallSql()
                             : sp.ReturnModels.Count == 0
                             ? // Async exec
-                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()).Trim()
+                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()).Trim()
                             : sp.ReturnModels.Count == 1
                                 ?
-                                string.Format("EXEC [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()).Trim()
-                                : string.Format("[{0}].[{1}]", sp.Schema.DbName, sp.DbName),
+                                string.Format("EXEC [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()).Trim()
+                                : string.Format("[{0}].[{1}]", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName)),
                         sp.WriteStoredProcReturnModelName(_filter),
                         sp.WriteStoredProcFunctionSqlParameterAnonymousArray(true, true, false),
                         sp.WriteStoredProcFunctionSqlParameterAnonymousArray(false, true, false),
@@ -3243,7 +3323,7 @@
                         sp.ReturnModels.Count,
                         !returnsProcResult
                             ? sp.WriteStoredProcFunctionCallSql()
-                            : string.Format("EXEC @procResult = [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()),
+                            : string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()),
                         !string.IsNullOrEmpty(sp.Error),
                         sp.Error ?? string.Empty
                     )
@@ -3282,8 +3362,8 @@
                         tvf.WriteStoredProcReturnModelName(_filter),
                         tvf.WriteStoredProcFunctionParams(false, true),
                         tvf.WriteStoredProcFunctionParams(false, false),
-                        tvf.DbName,
-                        tvf.Schema.DbName,
+                        CSharpString.Escape(tvf.DbName),
+                        CSharpString.Escape(tvf.Schema.DbName),
                         isEfCore ? tvf.WriteStoredProcFunctionDeclareSqlParameter(false) : tvf.WriteTableValuedFunctionDeclareSqlParameter(),
                         isEfCore
                             ? tvf.WriteStoredProcFunctionSqlParameterAnonymousArray(false, false)
@@ -3334,8 +3414,8 @@
                         svf.Parameters.Where(x => x.Mode == StoredProcedureParameterMode.Out).OrderBy(x => x.Ordinal).FirstOrDefault()?.PropertyType,
                         svf.WriteStoredProcFunctionParams(false, true),
                         svf.WriteStoredProcFunctionParams(false, false),
-                        svf.DbName,
-                        svf.Schema.DbName
+                        CSharpString.Escape(svf.DbName),
+                        CSharpString.Escape(svf.Schema.DbName)
                     )
                     {
                         DbFunctionArguments = svf.WriteDbFunctionArguments()
@@ -3419,10 +3499,12 @@
                    (_hasTables || _hasStoredProcs || _hasTableValuedFunctions || _hasScalarValuedFunctions);
         }
 
+        // The factory calls the context's parameterless constructor. With that turned off only a partial class can supply one.
         private bool CanWriteFactory()
         {
             return Settings.ElementsToGenerate.HasFlag(Elements.Context) &&
                    Settings.AddIDbContextFactory &&
+                   (Settings.AddParameterlessConstructorToDbContext || Settings.DbContextClassIsPartial()) &&
                    (_hasTables || _hasStoredProcs || _hasTableValuedFunctions || _hasScalarValuedFunctions);
         }
 
@@ -3586,7 +3668,9 @@
                 addSaveChanges = !Settings.UseInheritedBaseInterfaceFunctions,
                 tableValuedFunctions = _tableValuedFunctions,
                 scalarValuedFunctions = _scalarValuedFunctions,
-                Sequences = _filter.Sequences,
+                Sequences = _filter.Sequences
+                    .Select(x => new RawSequence(CSharpString.Escape(x.Schema), CSharpString.Escape(x.Name), x.DataType, x.StartValue, x.IncrementValue, x.MinValue, x.MaxValue, x.IsCycleEnabled == "true"))
+                    .ToList(),
                 hasTableValuedFunctions = _hasTableValuedFunctions && _filter.IncludeTableValuedFunctions,
                 hasScalarValuedFunctions = _hasScalarValuedFunctions && _filter.IncludeScalarValuedFunctions,
                 IncludeObjectContextConstructor = !Settings.DbContextBaseClass.Contains("IdentityDbContext"),
@@ -3604,7 +3688,7 @@
                 SqlParameter = Settings.SqlParameter(),
                 SqlParameterValue = Settings.SqlParameterValue(),
                 Triggers = _tables.Where(x => !string.IsNullOrEmpty(x.Table.TriggerName) || x.Table.Columns.Any(c => c.IsComputed))
-                                                                .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = x.Table.TriggerName ?? "HasComputedColumn" }).ToList(),
+                                                                .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = CSharpString.Escape(x.Table.TriggerName) ?? "HasComputedColumn" }).ToList(),
                 MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList()
             };
 
@@ -3628,11 +3712,11 @@
             return new TemporalTable
             {
                 TableName            = table.NameHumanCaseWithSuffix(),
-                HistoryTableName     = temporal.HistoryTableName,
-                HistorySchemaName    = temporal.HistorySchemaName,
-                PeriodStartColumn    = temporal.PeriodStartColumn,
+                HistoryTableName     = CSharpString.Escape(temporal.HistoryTableName),
+                HistorySchemaName    = CSharpString.Escape(temporal.HistorySchemaName),
+                PeriodStartColumn    = CSharpString.Escape(temporal.PeriodStartColumn),
                 PeriodStartPrecision = periodStartColumn.DateTimePrecision,
-                PeriodEndColumn      = temporal.PeriodEndColumn,
+                PeriodEndColumn      = CSharpString.Escape(temporal.PeriodEndColumn),
                 PeriodEndPrecision   = periodEndColumn.DateTimePrecision,
             };
         }
@@ -3658,8 +3742,8 @@
             foreach (var checkConstraint in named)
             {
                 mappings.Add(string.Format("builder.ToTable(tb => tb.HasCheckConstraint(\"{0}\", @\"{1}\"));",
-                    checkConstraint.Name.Replace("\\", "\\\\").Replace("\"", "\\\""),
-                    checkConstraint.Definition.Replace("\"", "\"\"")));
+                    CSharpString.Escape(checkConstraint.Name),
+                    CSharpString.EscapeVerbatim(checkConstraint.Definition)));
             }
 
             return mappings;
@@ -3959,7 +4043,7 @@
 
             var IsEfCore8Plus = Settings.IsEfCore8Plus();
 
-            var foreignKeys = columns.SelectMany(x => x.ConfigFk).OrderBy(o => o).ToList();
+            var foreignKeys = columnsQuery.Where(x => x.Hidden).Concat(columns).SelectMany(x => x.ConfigFk).OrderBy(o => o).ToList();
             var primaryKey = _generator.PrimaryKeyModelBuilder(table);
 
             var indexes = _generator.IndexModelBuilder(table);
@@ -3976,17 +4060,17 @@
                     ? CreateTemporalTable(table)
                     : null,
                 UseHasNoKey = IsEfCore8Plus && table.IsView && !table.HasPrimaryKey,
-                Name = table.DbName,
+                Name = CSharpString.Escape(table.DbName),
                 ToTableOrView = (IsEfCore8Plus && table.IsView && !table.HasPrimaryKey) ? "ToView" : "ToTable",
                 ConfigurationClassName = table.NameHumanCaseWithSuffix() + Settings.ConfigurationClassName,
                 NameHumanCaseWithSuffix = table.NameHumanCaseWithSuffix(),
-                Schema = table.Schema.DbName,
+                Schema = CSharpString.Escape(table.Schema.DbName),
                 PrimaryKeyNameHumanCase = primaryKey ?? table.PrimaryKeyNameHumanCase(),
                 NotUsingDataAnnotations = !Settings.UseDataAnnotations,
                 HasSchema = !string.IsNullOrEmpty(table.Schema.DbName),
                 ClassModifier = Settings.ConfigurationClassesModifiers,
                 ClassComment = table.WriteComments(),
-                Columns = columns.Select(x => x.Config).ToList(),
+                Columns = columnsQuery.Where(x => x.IsShadowProperty).Concat(columns).Select(x => x.Config).ToList(),
                 HasReverseNavigation = table.ReverseNavigationProperty.Count > 0,
                 UsesDictionary = table.UsesDictionary,
                 HasSpatial = table.Columns.Any(x => x.IsSpatial),
@@ -5082,30 +5166,25 @@
                     if (t.PrimaryKeys.Any())
                         continue; // Already has a primary key, ignore this unique index / constraint
 
-                    // Find unique indexes for table
-                    var uniqueIndexKeys = t.Indexes
+                    // Take the key from the unique index with the fewest columns, but only if every one of its columns can
+                    // be in a key. The index is unique as a whole: without one of its columns the rest identify nothing.
+                    var keyIndex = t.Indexes
                         .Where(x => (x.IsUnique || x.IsPrimaryKey || x.IsUniqueConstraint) && !IsFiltered(x))
                         .OrderBy(o => o.ColumnCount)
-                        .ThenBy(o => o.KeyOrdinal);
+                        .ThenBy(o => o.KeyOrdinal)
+                        .GroupBy(x => x.IndexName)
+                        .Select(g => new { IndexName = g.Key, Columns = g.Select(key => t.Columns.Find(x => x.DbName == key.ColumnName)).ToList() })
+                        .FirstOrDefault(x => x.Columns.All(c => c != null && !c.IsNullable && !c.Hidden));
 
-                    // Process only the first index with the lowest unique column count
-                    string indexName = null;
-                    foreach (var key in uniqueIndexKeys)
+                    if (keyIndex == null)
+                        continue;
+
+                    foreach (var col in keyIndex.Columns)
                     {
-                        if (indexName == null)
-                            indexName = key.IndexName;
-
-                        if (indexName != key.IndexName)
-                            break; // First unique index with lowest column count has been processed, exit.
-
-                        var col = t.Columns.Find(x => x.DbName == key.ColumnName);
-                        if (col != null && !col.IsNullable && !col.Hidden && !col.IsPrimaryKey)
-                        {
-                            col.IsPrimaryKey = true;
-                            col.IsUniqueConstraint = true;
-                            col.IsUnique = true;
-                            col.UniqueIndexName = indexName;
-                        }
+                        col.IsPrimaryKey = true;
+                        col.IsUniqueConstraint = true;
+                        col.IsUnique = true;
+                        col.UniqueIndexName = keyIndex.IndexName;
                     }
                 }
             }
@@ -5113,17 +5192,13 @@
 
         private void AddForeignKeysToFilters(List<RawForeignKey> rawForeignKeys)
         {
-            if (rawForeignKeys == null || !rawForeignKeys.Any())
-                return;
-
+            // A database with no foreign keys still goes through all of this, as AddExtraForeignKeys may add some
             foreach (var filterKeyValuePair in FilterList.GetFilters())
             {
                 var filter = filterKeyValuePair.Value;
                 var fks = new List<RawForeignKey>();
-                fks.AddRange(rawForeignKeys/*.OrderBy(x => x.SortOrder).ThenBy(x => x.FkTableName).ThenBy(x => x.PkTableName)*/);
-
-                if (!fks.Any())
-                    continue;
+                if (rawForeignKeys != null)
+                    fks.AddRange(rawForeignKeys/*.OrderBy(x => x.SortOrder).ThenBy(x => x.FkTableName).ThenBy(x => x.PkTableName)*/);
 
                 var foreignKeys = new List<ForeignKey>();
                 foreach (var rawForeignKey in fks)
@@ -5346,7 +5421,7 @@
                 return;
 
             var commentsInSummaryBlock = Settings.IncludeExtendedPropertyComments == CommentsStyle.InSummaryBlock;
-            var multiLine = new Regex("[\r\n]+", RegexOptions.Compiled);
+            var multiLine = new Regex("[\r\n\u0085\u2028\u2029]+", RegexOptions.Compiled);
             var whiteSpace = new Regex("\\s+", RegexOptions.Compiled);
 
             foreach (var filterKeyValuePair in FilterList.GetFilters())
@@ -5826,13 +5901,12 @@
 
         private void ProcessForeignKeys(List<ForeignKey> fkList, bool checkForFkNameClashes, IDbContextFilter filter)
         {
-            var constraints = fkList.Select(x => x.FkSchema + "." + x.ConstraintName).Distinct();
+            // The table is part of what identifies a foreign key. PostgreSQL only makes the name unique within its table, and
+            // a partition's foreign key always has the same name as its parent's.
+            var constraints = fkList.GroupBy(x => new { x.FkSchema, x.FkTableName, x.ConstraintName }).ToList();
             foreach (var constraint in constraints)
             {
-                var foreignKeys = fkList
-                    .Where(x => string.Format("{0}.{1}", x.FkSchema, x.ConstraintName).Equals(constraint, StringComparison.InvariantCultureIgnoreCase))
-                    .ToList();
-
+                var foreignKeys = constraint.ToList();
                 var foreignKey = foreignKeys.First();
                 var fkTable = filter.Tables.GetTable(foreignKey.FkTableName, foreignKey.FkSchema);
                 if (fkTable == null || fkTable.IsMapping || !fkTable.HasForeignKey)
@@ -5854,26 +5928,6 @@
                 if (!fkCols.Any())
                     continue;
 
-                if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() || AllowFkToNonPrimaryKey())
-                {
-                    // Check FK has same number of columns as the primary key it points to
-                    var pks = pkTable.PrimaryKeys.OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
-                    var cols = fkCols.Select(x => x.Column).OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
-
-                    if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() && pks.Length != cols.Length)
-                    {
-                        // Also check unique constraints
-                        if (!AllowFkToNonPrimaryKey())
-                            continue;
-
-                        if (!fkCols.All(x => x.ForeignKey.HasUniqueConstraint))
-                            continue;
-                    }
-
-                    if (!AllowFkToNonPrimaryKey() && pks.Where((pk, n) => pk.PropertyType != cols[n].PropertyType).Any())
-                        continue;
-                }
-
                 var pkCols = foreignKeys.Select(x => new ColumnAndForeignKey
                 {
                     ForeignKey = x,
@@ -5886,7 +5940,32 @@
                 if (!pkCols.Any())
                     continue;
 
-                var allPkColsArePrimaryKeys = pkCols.All(c => c.Column.IsPrimaryKey);
+                // EF6 maps a foreign key as properties or, when they are hidden, as columns with MapKey. It cannot mix the two.
+                if (Settings.IsEf6() && fkCols.Any(x => x.Column.Hidden) && !fkCols.All(x => x.Column.Hidden))
+                    continue;
+
+                if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() || AllowFkToNonPrimaryKey())
+                {
+                    // Check FK has same number of columns as the primary key it points to
+                    var pks = pkTable.PrimaryKeys.OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
+                    var cols = fkCols.Select(x => x.Column).OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
+
+                    if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() && pks.Length != cols.Length)
+                    {
+                        // Also check unique constraints and indexes
+                        if (!AllowFkToNonPrimaryKey())
+                            continue;
+
+                        if (!fkCols.All(x => x.ForeignKey.HasUniqueConstraint) && UniqueIndexOnExactly(pkTable, pkCols.Select(x => x.Column).ToList()) == null)
+                            continue;
+                    }
+
+                    if (!AllowFkToNonPrimaryKey() && pks.Where((pk, n) => pk.PropertyType != cols[n].PropertyType).Any())
+                        continue;
+                }
+
+                // A unique index can also be on only part of the primary key
+                var allPkColsArePrimaryKeys = pkCols.All(c => c.Column.IsPrimaryKey) && pkCols.Select(c => c.Column).Distinct().Count() == pkTable.PrimaryKeys.Count();
                 if (!AllowFkToNonPrimaryKey() && !allPkColsArePrimaryKeys)
                     continue; // Cannot have a FK to a non-primary key
 
@@ -5894,16 +5973,29 @@
                 if (relationship == Relationship.DoNotUse)
                     continue;
 
+                // EF6 maps a one-to-one by joining the two primary keys, so a foreign key on any other unique column would
+                // find the parent that happens to share the child's key. Many-to-one is the only mapping that names the
+                // columns while they are also properties of the entity.
+                if (relationship == Relationship.OneToOne && Settings.IsEf6() && !fkCols.All(x => x.Column.Hidden) && !IsSharedPrimaryKey(fkTable, pkTable, fkCols, pkCols))
+                {
+                    // It rejects the whole model when the many-to-one foreign key is the primary key, which leaves no way to
+                    // map one whose columns are in a different order from the parent's.
+                    if (fkTable.PrimaryKeys.Count() == fkCols.Count && fkCols.All(x => x.Column.IsPrimaryKey))
+                        continue;
+
+                    relationship = Relationship.ManyToOne;
+                }
+
                 AlignForeignKeyTypes(fkCols, pkCols);
 
                 var pkTableHumanCaseWithSuffix = pkTable.NameHumanCaseWithSuffix();//foreignKey.PkTableHumanCase(pkTable.Suffix);
                 var pkTableHumanCase = foreignKey.PkTableHumanCase(null);
-                var fkHasUniqueConstraint = pkCols.All(x => x.ForeignKey.HasUniqueConstraint) && relationship == Relationship.OneToOne;
+                var fkHasUniqueConstraint = relationship == Relationship.OneToOne;
 
-                // HasPrincipalKey makes the principal columns an alternate key, which EF Core makes required, so it would refuse
-                // to track a parent row with a null in one.
-                var compositePrincipalKey = pkCols.Count > 1 && !allPkColsArePrimaryKeys;
-                if ((fkHasUniqueConstraint || compositePrincipalKey) && pkCols.Any(x => x.Column.IsNullable))
+                // HasPrincipalKey makes the principal columns an alternate key, which EF Core makes required. It refuses to
+                // build the model when one is mapped as optional, and could not track a parent row with a null in it. A hidden
+                // one is not a property of the parent, so there is nothing to make a key of.
+                if (!allPkColsArePrimaryKeys && pkCols.Any(x => x.Column.IsNullable || x.Column.Hidden))
                     continue;
 
                 var flipRelationship = FlipRelationship(relationship);
@@ -5945,15 +6037,25 @@
                 firstFkCol.Column.EntityFk.Add(fkd);
 
                 string manyToManyMapping, mapKey;
-                if (foreignKeys.Count > 1)
+                if (!Settings.IsEf6() && fkCols.Any(x => x.Column.Hidden))
+                {
+                    // A hidden column is not a property of the entity, so the key is named in strings and the hidden part
+                    // of it is mapped as a shadow property. Left out, EF Core would make up a column name of its own.
+                    foreach (var fkCol in fkCols.Where(x => x.Column.Hidden))
+                        fkCol.Column.IsShadowProperty = true;
+
+                    manyToManyMapping = string.Join(", ", fkCols.Select(x => "\"" + x.Column.NameHumanCase + "\"").Distinct().ToArray());
+                    mapKey = string.Empty;
+                }
+                else if (foreignKeys.Count > 1)
                 {
                     manyToManyMapping = string.Format("c => new {{ {0} }}", string.Join(", ", fkCols.Select(x => "c." + x.Column.NameHumanCase).Distinct().ToArray()));
-                    mapKey = string.Format("{0}", string.Join(",", fkCols.Select(x => "\"" + x.Column.DbName + "\"").Distinct().ToArray()));
+                    mapKey = string.Format("{0}", string.Join(",", fkCols.Select(x => "\"" + CSharpString.Escape(x.Column.DbName) + "\"").Distinct().ToArray()));
                 }
                 else
                 {
                     manyToManyMapping = string.Format("c => c.{0}", firstFkCol.Column.NameHumanCase);
-                    mapKey = string.Format("\"{0}\"", firstFkCol.Column.DbName);
+                    mapKey = string.Format("\"{0}\"", CSharpString.Escape(firstFkCol.Column.DbName));
                 }
 
                 var primaryKeyColumns = string.Empty;
@@ -5968,7 +6070,7 @@
                 var fkCols2 = fkCols.Select(c => c.Column).ToList();
                 var pkCols2 = pkCols.Select(c => c.Column).ToList();
 
-                var rel = GetRelationship(relationship, fkCols2, pkCols2, pkPropName, fkPropName, manyToManyMapping, mapKey, foreignKey.CascadeOnDelete, foreignKey.IncludeReverseNavigation, foreignKey.IsNotEnforced, foreignKey.ConstraintName, pkTableHumanCase, fkTable.NameHumanCaseWithSuffix(), primaryKeyColumns, fkHasUniqueConstraint);
+                var rel = GetRelationship(relationship, fkCols2, pkCols2, pkPropName, fkPropName, manyToManyMapping, mapKey, foreignKey.CascadeOnDelete, foreignKey.IncludeReverseNavigation, foreignKey.IsNotEnforced, foreignKey.ConstraintName, pkTableHumanCaseWithSuffix, fkTable.NameHumanCaseWithSuffix(), primaryKeyColumns, fkHasUniqueConstraint);
                 if (!string.IsNullOrEmpty(rel) && !allPkColsArePrimaryKeys)
                 {
                     var alternateKeyIndexName = UniqueIndexOnExactly(pkTable, pkCols2);
@@ -6069,6 +6171,15 @@
                 return Relationship.OneToOne;
 
             return Relationship.ManyToOne;
+        }
+
+        // True when the foreign key is the whole of the child's primary key, in the same order as the parent's.
+        private static bool IsSharedPrimaryKey(Table fkTable, Table pkTable, List<ColumnAndForeignKey> fkCols, List<ColumnAndForeignKey> pkCols)
+        {
+            var childKey = fkTable.PrimaryKeys.Select(key => fkCols.FindIndex(x => x.Column == key));
+            var parentKey = pkTable.PrimaryKeys.Select(key => pkCols.FindIndex(x => x.Column == key));
+
+            return childKey.SequenceEqual(parentKey);
         }
 
         // The name of the unfiltered unique index or constraint whose key columns are exactly these, preferring a constraint.
@@ -6563,7 +6674,9 @@
 
         private string ZapPassword(string conn)
         {
-            var rx = new Regex("password=[^\";]*", RegexOptions.Singleline | RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            // Providers also accept Pwd and PSW, and spaces around the equals sign. A quoted value can contain a semicolon,
+            // and a doubled quote inside one does not end it.
+            var rx = new Regex("(?:password|pwd|psw)\\s*=\\s*(?:\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|[^;]*);?", RegexOptions.IgnoreCase);
             return rx.Replace(conn, "password=**zapped**;");
         }
 
@@ -6657,7 +6770,7 @@
             }
 
             var sb = new StringBuilder(255);
-            sb.AppendFormat(".HasColumnName(@\"{0}\")", c.DbName);
+            sb.AppendFormat(".HasColumnName(@\"{0}\")", CSharpString.EscapeVerbatim(c.DbName));
 
             var excludedHasColumnType = string.Empty;
             if (!Settings.UseDataAnnotations && !string.IsNullOrEmpty(c.SqlPropertyType))
@@ -6780,7 +6893,7 @@
             var sb = new StringBuilder(255);
             var properties = new List<string>();
 
-            sb.Append($"new IndexAttribute(\"{rawIndex.IndexName}\", {rawIndex.KeyOrdinal})");
+            sb.Append($"new IndexAttribute(\"{CSharpString.Escape(rawIndex.IndexName)}\", {rawIndex.KeyOrdinal})");
             if (rawIndex.IsUnique)
                 properties.Add("IsUnique = true");
             if (rawIndex.IsClustered)
@@ -6807,7 +6920,9 @@
 
             if (withMany || pkIsUnique || fkHasUniqueConstraint)
             {
-                if (fkIsNullable || isNotEnforced)
+                // A disabled constraint may have no parent row, but EF6 rejects the whole model when the foreign key of an
+                // optional relationship is a property that cannot be null.
+                if (fkIsNullable || (isNotEnforced && fkCols.All(c => c.Hidden)))
                     return "HasOptional";
 
                 return "HasRequired";
@@ -6829,6 +6944,10 @@
             switch (relationship)
             {
                 case Relationship.OneToOne:
+                    // The table being configured holds the foreign key, so it is the dependent end.
+                    if (fkCols.All(c => c.Hidden))
+                        return string.Format(".{0}({1}).Map(c => c.MapKey({2}))", hasMethod == "HasOptional" ? "WithOptionalDependent" : "WithOptional", withParam, mapKey);
+
                     if (hasMethod == "HasOptional")
                         return string.Format(".WithOptionalPrincipal({0})", withParam);
                     return string.Format(".WithOptional({0})", withParam);
@@ -6967,7 +7086,7 @@
             }
 
             var sb = new StringBuilder(255);
-            sb.AppendFormat(".HasColumnName(@\"{0}\")", c.DbName);
+            sb.AppendFormat(".HasColumnName(@\"{0}\")", CSharpString.EscapeVerbatim(c.DbName));
 
             var doNotSpecifySize = false;
             if (!c.IsMaxLength && c.MaxLength > 0)
@@ -7073,6 +7192,10 @@
                 if (!string.IsNullOrEmpty(config))
                     c.OwnedEntityConfig = string.Format("b.Property(x => x.{0}){1};{2}", c.OwnedEntityPropertyName, config, excludedHasColumnType);
             }
+            else if (c.IsShadowProperty)
+            {
+                c.Config = string.Format("builder.Property<{0}>(\"{1}\"){2};{3}", c.WrapIfNullable(), c.NameHumanCase, config, excludedHasColumnType);
+            }
             else if (!string.IsNullOrEmpty(config) && !c.ExcludePropertyConfiguration)
             {
                 c.Config = string.Format("builder.Property(x => x.{0}){1};{2}", c.NameHumanCase, config, excludedHasColumnType);
@@ -7114,7 +7237,7 @@
             sb.Append(defaultKey);
 
             sb.Append(".HasName(\"");
-            sb.Append(indexName);
+            sb.Append(CSharpString.Escape(indexName));
             sb.Append("\")");
 
             // IsClustered() lives in the SQL Server provider. MySQL reports every InnoDB primary key as clustered.
@@ -7178,7 +7301,7 @@
 
                 if (isAlternateKey)
                 {
-                    sb.AppendFormat(").HasName(\"{0}\");", indexName);
+                    sb.AppendFormat(").HasName(\"{0}\");", CSharpString.Escape(indexName));
                     indexes.Add(sb.ToString());
                     continue;
                 }
@@ -7186,7 +7309,7 @@
                 // The name goes in HasIndex itself. HasIndex(x => x.A) returns the one unnamed index on A every time, so a
                 // second index on the same columns would rename the first rather than add another.
                 sb.Append(", \"");
-                sb.Append(indexName);
+                sb.Append(CSharpString.Escape(indexName));
                 sb.Append("\")"); // Close bracket for HasIndex()
 
                 if (indexesForName.All(x => x.IsUnique) || indexesForName.All(x => x.IsUniqueConstraint))
@@ -7282,7 +7405,7 @@
 
         protected override string GetForeignKeyConstraintName(string foreignKeyConstraintName)
         {
-            return string.Format(".HasConstraintName(\"{0}\")", foreignKeyConstraintName);
+            return string.Format(".HasConstraintName(\"{0}\")", CSharpString.Escape(foreignKeyConstraintName));
         }
     }
 
@@ -11653,7 +11776,10 @@
             if (replacedCharacter)
                 str = sb.ToString();
 
-            str = RemoveNonAlphaNumeric.Replace(str, string.Empty);
+            var cleaned = RemoveNonAlphaNumeric.Replace(str, string.Empty);
+
+            // Nothing survives when the name is only emoji, which are surrogate pairs rather than symbols
+            str = cleaned.Length > 0 ? cleaned : string.Concat(str.Select(c => ((int) c).ToString()));
             if (char.IsDigit(str[0]))
                 str = "C" + str;
 
@@ -13914,6 +14040,7 @@ and limitations under the License.
     public static class EnumBuilder
     {
         private static readonly Regex RemoveNonAlphaNumeric = new Regex(@"[^\w\d\s_-]", RegexOptions.Compiled);
+        private static readonly Regex Whitespace = new Regex(@"\s+", RegexOptions.Compiled);
 
         public static List<Enumeration> Build(List<EnumerationSettings> specs, List<RawEnum> rawEnums)
         {
@@ -13943,16 +14070,13 @@ and limitations under the License.
                     var group = string.Empty;
                     if (!string.IsNullOrEmpty(e.GroupField))
                     {
-                        group = (rawRow.Group ?? string.Empty).Trim();
-                        group = RemoveNonAlphaNumeric.Replace(group, string.Empty);
-                        group = (Settings.UsePascalCaseForEnumMembers ? Inflector.ToTitleCase(group) : group).Replace(" ", string.Empty).Trim();
+                        group = CleanName((rawRow.Group ?? string.Empty).Trim());
                     }
 
                     if (!enumDict.ContainsKey(group))
                         enumDict.Add(group, new List<EnumerationMember>());
 
-                    name = RemoveNonAlphaNumeric.Replace(name, string.Empty);
-                    name = (Settings.UsePascalCaseForEnumMembers ? Inflector.ToTitleCase(name) : name).Replace(" ", string.Empty).Trim();
+                    name = CleanName(name);
                     if (string.IsNullOrEmpty(name))
                         continue;
 
@@ -13975,9 +14099,11 @@ and limitations under the License.
                     if (string.IsNullOrEmpty(description) && e.GenerateDescriptionFromName)
                         description = Inflector.ToHumanCase(Inflector.AddUnderscores(name));
 
-                    var member = new EnumerationMember(name, value, allValues);
+                    // "In Progress" and "InProgress" are two rows, but only one name
+                    var key = NamingHelper.MakeUnique(ToIdentifier(name), enumDict[group].Select(x => x.Key).ToList());
+                    var member = new EnumerationMember(key, value, allValues);
                     if (!string.IsNullOrEmpty(description))
-                        member.Attributes.Add("[Description(\"" + description.Replace("\"", "\\\"") + "\")]");
+                        member.Attributes.Add("[Description(\"" + CSharpString.Escape(description) + "\")]");
 
                     enumDict[group].Add(member);
                 }
@@ -13985,11 +14111,33 @@ and limitations under the License.
                 foreach (var v in enumDict)
                 {
                     if (v.Value.Any())
-                        result.Add(new Enumeration(e.Name.Replace("{GroupField}", v.Key), v.Value));
+                        result.Add(new Enumeration(ToIdentifier(e.Name.Replace("{GroupField}", v.Key)), v.Value));
                 }
             }
 
             return result;
+        }
+
+        // The member this text would be given in a generated enum
+        public static string MemberName(string text)
+        {
+            return ToIdentifier(CleanName(text.Trim()));
+        }
+
+        private static string CleanName(string name)
+        {
+            name = RemoveNonAlphaNumeric.Replace(name, string.Empty);
+            return (Settings.UsePascalCaseForEnumMembers ? Inflector.ToTitleCase(name) : name).Replace(" ", string.Empty).Trim();
+        }
+
+        private static string ToIdentifier(string name)
+        {
+            name = Whitespace.Replace(name, string.Empty).Replace('-', '_');
+            if (name.Length > 0 && char.IsDigit(name[0]))
+                return "C" + name; // As NamingHelper.CleanUp does for a table or column
+
+            // The list also holds Task, which is a perfectly good name for an enum member
+            return name.Length > 0 && char.IsLower(name[0]) && NamingHelper.ReservedKeywords.Contains(name) ? "@" + name : name;
         }
     }
 
@@ -14767,7 +14915,7 @@ and limitations under the License.
                 if (propertyType == "string")
                 {
                     var str = raw.Substring(1, raw.Length - 2).Replace("''", "'");
-                    return "\"" + str.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+                    return "\"" + CSharpString.Escape(str) + "\"";
                 }
                 return "null"; // DateTime?, Guid?, etc. stored as SQL string literals → null
             }
@@ -14779,7 +14927,7 @@ and limitations under the License.
                 if (propertyType == "string")
                 {
                     var str = raw.Substring(2, raw.Length - 3).Replace("''", "'");
-                    return "\"" + str.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+                    return "\"" + CSharpString.Escape(str) + "\"";
                 }
                 return "null";
             }
@@ -14794,14 +14942,14 @@ and limitations under the License.
 
             // decimal / float: only emit if the raw value is actually numeric
             if (propertyType == "decimal?" || propertyType == "decimal")
-                return IsSqlNumericLiteral(raw) ? raw + "m" : "null";
+                return IsSqlNumericLiteral(raw) ? Column.CompleteDecimalPoint(raw) + "m" : "null";
             if (propertyType == "float?" || propertyType == "float")
-                return IsSqlNumericLiteral(raw) ? raw + "f" : "null";
+                return IsSqlNumericLiteral(raw) ? Column.CompleteDecimalPoint(raw) + "f" : "null";
 
             // Remaining integer/floating-point value types: only emit a raw numeric literal.
             // Anything else (getdate(), newid(), expressions, etc.) falls back to null.
             if (IsCSharpNumericValueType(propertyType))
-                return IsSqlNumericLiteral(raw) ? raw : "null";
+                return IsSqlNumericLiteral(raw) ? Column.CompleteDecimalPoint(raw) : "null";
 
             // All other types (DateTime, DateTimeOffset, Guid, TimeSpan, DateOnly, TimeOnly,
             // string with non-string default, byte[], object, spatial types, etc.) → null.
@@ -14933,7 +15081,7 @@ and limitations under the License.
                     return string.Format("CALL {0}({1})", name, string.Join(", ", parameters.Select(p => "@" + p.Name)));
 
                 default:
-                    return string.Format("EXEC @procResult = [{0}].[{1}] {2}", Schema.DbName, DbName, WriteStoredProcFunctionSqlAtParams());
+                    return string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(Schema.DbName), CSharpString.Escape(DbName), WriteStoredProcFunctionSqlAtParams());
             }
         }
 
@@ -14955,13 +15103,13 @@ and limitations under the License.
             switch (Settings.DatabaseType)
             {
                 case DatabaseType.SqlServer:
-                    return string.Join(".", parts.Select(x => "[" + x + "]"));
+                    return string.Join(".", parts.Select(x => "[" + CSharpString.Escape(x) + "]"));
 
                 case DatabaseType.MySql:
-                    return string.Join(".", parts.Select(x => "`" + x + "`"));
+                    return string.Join(".", parts.Select(x => "`" + CSharpString.Escape(x) + "`"));
 
                 default:
-                    return string.Join(".", parts.Select(x => "\\\"" + x + "\\\""));
+                    return string.Join(".", parts.Select(x => "\\\"" + CSharpString.Escape(x.Replace("\"", "\"\"")) + "\\\""));
             }
         }
 
@@ -14973,7 +15121,7 @@ and limitations under the License.
             if (Settings.DatabaseType == DatabaseType.Oracle && DbName.Contains('.'))
                 return string.Format("\"{0}\", IsBuiltIn = true", WriteStoredProcFunctionQualifiedName());
 
-            return string.Format("\"{0}\", \"{1}\"", DbName, Schema.DbName);
+            return string.Format("\"{0}\", \"{1}\"", CSharpString.Escape(DbName), CSharpString.Escape(Schema.DbName));
         }
 
         public string WriteNetCoreTableValuedFunctionsSqlAtParams()
@@ -15295,7 +15443,7 @@ and limitations under the License.
                 var sanitized = SanitizeReturnColumnName(rawName);
                 var effectiveName = sanitized.TrimStart('@');
                 if (effectiveName != rawName)
-                    mappings.Add(string.Format("modelBuilder.{0}<{1}>().Property(e => e.{2}).HasColumnName(\"{3}\");", builderCmd, returnModelName, sanitized, rawName));
+                    mappings.Add(string.Format("modelBuilder.{0}<{1}>().Property(e => e.{2}).HasColumnName(\"{3}\");", builderCmd, returnModelName, sanitized, CSharpString.Escape(rawName)));
 
                 // When the generated file is NRT-enabled but this DB-nullable reference-type property is still emitted
                 // without a '?' (AllowNullStrings=false with NullableReverseNavigationProperties=true, or a type such
@@ -15345,7 +15493,7 @@ and limitations under the License.
             // When UseDataAnnotations=false, HasColumnName is emitted in OnModelCreating instead.
             var effectiveName = columnName.TrimStart('@');
             if (Settings.UseDataAnnotations && effectiveName != rawColumnName)
-                attributeLines.AppendFormat("[Column(\"{0}\")]{1}    ", rawColumnName, Environment.NewLine);
+                attributeLines.AppendFormat("[Column(\"{0}\")]{1}    ", CSharpString.Escape(rawColumnName), Environment.NewLine);
 
             // [Precision(p, s)] for decimal/numeric columns on EF Core with data annotations.
             // Precision/scale are set by EnrichFirstResultSetWithPrecision when SQL Server 2012+ is detected.
@@ -15823,12 +15971,17 @@ and limitations under the License.
                     string.Compare(x.FkSchema, Schema.DbName, StringComparison.OrdinalIgnoreCase) == 0)
                 .ToList();
 
-            // Each column must have a foreign key, therefore check column and foreign key counts match
-            if (foreignKeys.Select(x => x.FkColumn).Distinct().Count() != 2)
+            // One foreign key over both columns makes this the child of a single table, not a join between two
+            if (foreignKeys.GroupBy(x => x.ConstraintName).Any(x => x.Count() > 1))
                 return;
 
-            var left = foreignKeys[0];
-            var right = foreignKeys[1];
+            // Each column must have a foreign key. If one has several, its first is the one used
+            var foreignKeyPerColumn = foreignKeys.GroupBy(x => x.FkColumn).Select(x => x.First()).ToList();
+            if (foreignKeyPerColumn.Count != 2)
+                return;
+
+            var left = foreignKeyPerColumn[0];
+            var right = foreignKeyPerColumn[1];
             if (!left.IncludeReverseNavigation || !right.IncludeReverseNavigation)
                 return;
 
@@ -15845,15 +15998,20 @@ and limitations under the License.
             var rightPropName = rightTable.GetUniqueForeignKeyName(false, leftTable.NameHumanCase, left, checkForFkNameClashes, false, Relationship.ManyToOne); // relationship from the mapping table to each side is Many-to-One
             rightPropName = _filter.MappingTableRename(DbName, rightTable.NameHumanCase, rightPropName);
 
-            leftTable.AddMappingConfiguration(left, right, leftPropName, rightPropName, includeSchema, leftTable.NameHumanCase, rightTable.NameHumanCase);
+            leftTable.AddMappingConfiguration(left, right, leftPropName, rightPropName, includeSchema, leftTable.NameHumanCaseWithSuffix(), rightTable.NameHumanCaseWithSuffix());
 
             IsMapping = true;
             rightTable.AddReverseNavigation(Relationship.ManyToMany, leftTable, rightPropName, null, null, this);
             leftTable.AddReverseNavigation(Relationship.ManyToMany, rightTable, leftPropName, null, null, this);
         }
 
-        private void AddMappingConfiguration(ForeignKey left, ForeignKey right, string leftPropName, string rightPropName, bool includeSchema, string leftNameHumanCase, string rightNameHumanCase)
+        private void AddMappingConfiguration(ForeignKey left, ForeignKey right, string leftPropName, string rightPropName, bool includeSchema, string leftClassName, string rightClassName)
         {
+            var schema = !includeSchema ? string.Empty : ", \"" + CSharpString.Escape(left.FkSchema) + "\"";
+            var tableName = CSharpString.Escape(left.FkTableName);
+            var leftColumn = CSharpString.Escape(left.FkColumn);
+            var rightColumn = CSharpString.Escape(right.FkColumn);
+
             if (Settings.IsEf6())
             {
                 MappingConfiguration.Add(string.Format(@"HasMany(t => t.{0}).WithMany(t => t.{1}).Map(m =>
@@ -15861,8 +16019,7 @@ and limitations under the License.
             m.ToTable(""{2}""{5});
             m.MapLeftKey(""{3}"");
             m.MapRightKey(""{4}"");
-        }});", leftPropName, rightPropName, left.FkTableName, left.FkColumn, right.FkColumn,
-                    !includeSchema ? string.Empty : ", \"" + left.FkSchema + "\""));
+        }});", leftPropName, rightPropName, tableName, leftColumn, rightColumn, schema));
 
                 return;
             }
@@ -15873,8 +16030,7 @@ and limitations under the License.
                 MappingConfiguration.Add(string.Format(@"HasMany<{6}>(t => t.{0}).WithMany(t => t.{1}).UsingEntity<Dictionary<string, object>>(""{2}"",
                 j => j.HasOne<{6}>().WithMany().HasForeignKey(""{4}""),
                 j => j.HasOne<{5}>().WithMany().HasForeignKey(""{3}""),
-                j => j.ToTable(""{2}""{7}));", leftPropName, rightPropName, right.FkTableName, left.FkColumn, right.FkColumn,
-                    leftNameHumanCase, rightNameHumanCase, !includeSchema ? string.Empty : ", \"" + left.FkSchema + "\""));
+                j => j.ToTable(""{2}""{7}));", leftPropName, rightPropName, tableName, leftColumn, rightColumn, leftClassName, rightClassName, schema));
             }
         }
 
@@ -15890,7 +16046,7 @@ and limitations under the License.
                 sb.AppendLine(attribute);
 
             if (Settings.UseDataAnnotations)
-                sb.AppendLine($"[Table(\"{DbName}\", Schema = \"{Schema.DbName}\")]");
+                sb.AppendLine($"[Table(\"{CSharpString.Escape(DbName)}\", Schema = \"{CSharpString.Escape(Schema.DbName)}\")]");
 
             if (Settings.UseDataAnnotations &&
                 !Settings.IsEf6() &&

@@ -96,7 +96,7 @@ namespace BuildTT
     Settings.DbContextInterfaceBaseClasses          = ""IDisposable""; // Specify what the base classes are for your database context interface
     Settings.DbContextBaseClass                     = ""DbContext""; // Specify what the base class is for your DbContext. For ASP.NET Identity use ""IdentityDbContext<ApplicationUser>"";
     Settings.OnConfiguration                        = OnConfiguration.ConnectionString; // Configuration, ConnectionString, Omit. EFCore only. Determines the code generated within DbContext.OnConfiguration(). Please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Settings.OnConfiguration
-    Settings.AddParameterlessConstructorToDbContext = true; // EF6 only. If true, then DbContext will have a default (parameter-less) constructor which automatically passes in the connection string name, if false then no parameter-less constructor will be created.
+    Settings.AddParameterlessConstructorToDbContext = true; // If true, then DbContext will have a default (parameter-less) constructor, which for EF6 passes in the connection string name. If false, then no parameter-less constructor will be created.
     Settings.ConfigurationClassName                 = ""Configuration""; // Configuration, Mapping, Map, etc. This is appended to the Poco class name to configure the mappings.
     Settings.TableSuffix                            = null; // Appended to every generated class name: ""Dto"" turns Order into OrderDto, ""Entity"" into OrderEntity. null adds nothing.
     Settings.UseMappingTables                       = false; // If true, mapping will be used, and no mapping tables will be generated. If false, all tables will be generated.

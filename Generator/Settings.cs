@@ -1,9 +1,11 @@
 ﻿using Efrpg.Filtering;
 using Efrpg.Generators;
+using Efrpg.Readers;
 using Efrpg.Templates;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -46,7 +48,7 @@ namespace Efrpg
         public static string DbContextInterfaceBaseClasses = "IDisposable"; // Specify what the base classes are for your database context interface
         public static string DbContextBaseClass = "DbContext"; // Specify what the base class is for your DbContext. For ASP.NET Identity use "IdentityDbContext<ApplicationUser>";
         public static OnConfiguration OnConfiguration = OnConfiguration.ConnectionString; // Configuration, ConnectionString, Omit. EFCore only. Determines the code generated within DbContext.OnConfiguration(). Please read https://github.com/ReversePOCO/EntityFramework-Reverse-POCO-Code-First-Generator/wiki/Settings.OnConfiguration
-        public static bool AddParameterlessConstructorToDbContext = true; // If true, then DbContext will have a default (parameter-less) constructor which automatically passes in the connection string name, if false then no parameter-less constructor will be created.
+        public static bool AddParameterlessConstructorToDbContext = true; // If true, then DbContext will have a default (parameter-less) constructor, which for EF6 passes in the connection string name. If false, then no parameter-less constructor will be created.
         public static string ConfigurationClassName = "Configuration"; // Configuration, Mapping, Map, etc. This is appended to the Poco class name to configure the mappings.
         public static string EntityClassesModifiers = "public"; // "public partial";
         public static string ConfigurationClassesModifiers = "public"; // "public partial";
@@ -383,8 +385,26 @@ namespace Efrpg
                 // Only prepend the cast if it isn't already present, otherwise a column whose enum
                 // type is configured via more than one mechanism ends up double-cast: (Type) (Type) 0
                 var cast = "(" + enumDefinition.EnumType + ")";
-                if (!string.IsNullOrEmpty(column.Default) && !column.Default.StartsWith(cast, StringComparison.Ordinal))
-                    column.Default = cast + " " + column.Default;
+                if (string.IsNullOrEmpty(column.Default) || column.Default.StartsWith(cast, StringComparison.Ordinal) ||
+                    column.Default.StartsWith(enumDefinition.EnumType + ".", StringComparison.Ordinal))
+                    return;
+
+                if (column.Default.EndsWith("\"", StringComparison.Ordinal))
+                {
+                    // Text cannot be cast to an enum. EF stores the name of the member in a text column, or its number.
+                    var text = column.Default.TrimStart('@').Trim('"');
+                    int number;
+                    if (!int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number))
+                    {
+                        var member = EnumBuilder.MemberName(text);
+                        column.Default = member.Length > 0 ? enumDefinition.EnumType + "." + member : string.Empty;
+                        return;
+                    }
+
+                    column.Default = number.ToString(CultureInfo.InvariantCulture);
+                }
+
+                column.Default = cast + " " + (column.Default[0] == '-' ? "(" + column.Default + ")" : column.Default); // (Type) -1 is a subtraction
             }
         }
 

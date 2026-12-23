@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Efrpg;
 using Generator.Tests.Common;
 using NUnit.Framework;
@@ -16,6 +17,7 @@ namespace Generator.Tests.Unit
     {
         private DatabaseType _originalDatabaseType;
         private Efrpg.Templates.TemplateType _originalTemplateType;
+        private bool _originalUsePascalCaseForEnumMembers;
 
         [SetUp]
         public void SetUp()
@@ -23,6 +25,7 @@ namespace Generator.Tests.Unit
             // Settings is static, so anything set here leaks into whichever test runs next unless it is put back.
             _originalDatabaseType = Settings.DatabaseType;
             _originalTemplateType = Settings.TemplateType;
+            _originalUsePascalCaseForEnumMembers = Settings.UsePascalCaseForEnumMembers;
         }
 
         [TearDown]
@@ -30,6 +33,7 @@ namespace Generator.Tests.Unit
         {
             Settings.DatabaseType = _originalDatabaseType;
             Settings.TemplateType = _originalTemplateType;
+            Settings.UsePascalCaseForEnumMembers = _originalUsePascalCaseForEnumMembers;
         }
 
         private static Column CleanUp(DatabaseType databaseType, string propertyType, string defaultValue, bool? defaultIsExpression = null)
@@ -45,6 +49,17 @@ namespace Generator.Tests.Unit
 
             column.CleanUpDefault();
             return column;
+        }
+
+        [TestCase("\u0085")]
+        [TestCase("\u2028")]
+        [TestCase("\u2029")]
+        public void CleanUpDefault_StringHoldingAUnicodeLineBreak_IsAVerbatimLiteral(string lineBreak)
+        {
+            // C# ends a line at these as well as at \r and \n, and only a verbatim literal can run over the end of one.
+            var column = CleanUp(DatabaseType.SqlServer, "string", "(N'two" + lineBreak + "lines')");
+
+            Assert.That(column.Default, Is.EqualTo("@\"two" + lineBreak + "lines\""));
         }
 
         [Test]
@@ -301,6 +316,7 @@ namespace Generator.Tests.Unit
         [TestCase("int[]",    "'{1,2}'::integer[]",            "new int[] { 1, 2 }")]
         [TestCase("decimal[]", "'{1.5,2}'::numeric[]",         "new decimal[] { 1.5m, 2m }")]
         [TestCase("string[]", "'{a,\"b c\"}'::text[]",         "new string[] { \"a\", \"b c\" }")]
+        [TestCase("string[]", "'{\"two\nlines\"}'::text[]",     "new string[] { \"two\\nlines\" }")]
         [TestCase("bool[]",   "'{t,false}'::boolean[]",        "new bool[] { true, false }")]
         public void CleanUpDefault_PostgreSqlArrayLiteral_BecomesACSharpArray(string propertyType, string reported, string expectedDefault)
         {
@@ -362,6 +378,194 @@ namespace Generator.Tests.Unit
             var column = CleanUp(DatabaseType.MySql, propertyType, reported, defaultIsExpression: null);
 
             Assert.That(column.HasDefaultValueSql != null, Is.EqualTo(expectExpression));
+        }
+
+        // MySQL's enum, set and national types count as unicode, and their literals arrive without quotes. A value
+        // that merely starts with N lost its first letter, and a value that was only N threw and took the model with it.
+
+        [TestCase("N",         "\"N\"")]
+        [TestCase("New",       "\"New\"")]
+        [TestCase("N'Djamena", "\"N'Djamena\"")]
+        public void CleanUpDefault_MySqlUnicodeLiteralStartingWithN_KeepsTheN(string reported, string expectedDefault)
+        {
+            Settings.DatabaseType = DatabaseType.MySql;
+            var column = new Column { PropertyType = "string", IsUnicode = true, Default = reported, DefaultIsExpression = false };
+
+            column.CleanUpDefault();
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
+        }
+
+        [Test]
+        public void CleanUpDefault_SqlServerUnicodeLiteral_LosesThePrefixFromDefaultSql()
+        {
+            Settings.DatabaseType = DatabaseType.SqlServer;
+            var column = new Column { PropertyType = "string", IsUnicode = true, Default = "(N'New')" };
+
+            column.CleanUpDefault();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(column.Default, Is.EqualTo("\"New\""));
+                Assert.That(column.DefaultSql, Is.EqualTo("'New'"));
+            });
+        }
+
+        // MySQL reports a bit(n) default in binary. Its digits were read as decimal, so b'101' became 101.
+
+        [TestCase("b'101'", "5")]
+        [TestCase("b'0'",   "0")]
+        [TestCase("b'1'",   "1")]
+        [TestCase("5",      "5")]
+        public void CleanUpDefault_MySqlBitLiteralOnANumber_IsReadAsBinary(string reported, string expectedDefault)
+        {
+            var column = CleanUp(DatabaseType.MySql, "long", reported, defaultIsExpression: false);
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
+        }
+
+        [Test]
+        public void CleanUpDefault_MySqlBitLiteralTooBigForTheProperty_HasNoCSharpDefault()
+        {
+            var column = CleanUp(DatabaseType.MySql, "long", "b'" + new string('1', 64) + "'", defaultIsExpression: false);
+
+            Assert.That(column.Default, Is.Empty);
+        }
+
+        // An explicit NULL default is no default at all. Read as "not false", it made every new row true.
+
+        [TestCase(DatabaseType.SqlServer,  "(NULL)")]
+        [TestCase(DatabaseType.PostgreSQL, "NULL::boolean")]
+        [TestCase(DatabaseType.MySql,      "NULL")]
+        public void CleanUpDefault_BoolDefaultingToNull_HasNoCSharpDefault(DatabaseType databaseType, string reported)
+        {
+            var column = CleanUp(databaseType, "bool", reported);
+
+            Assert.That(column.Default, Is.Empty);
+        }
+
+        [TestCase(DatabaseType.SqlServer, "((1))", "true")]
+        [TestCase(DatabaseType.SqlServer, "((0))", "false")]
+        [TestCase(DatabaseType.MySql,     "b'1'",  "true")]
+        [TestCase(DatabaseType.MySql,     "b'0'",  "false")]
+        public void CleanUpDefault_BoolDefaultingToAValue_KeepsTheValue(DatabaseType databaseType, string reported, string expectedDefault)
+        {
+            var column = CleanUp(databaseType, "bool", reported);
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
+        }
+
+        // SQL accepts a number that ends in its decimal point; C# reads the suffix after it as a member of the number.
+
+        [TestCase("float",   "((1.))",   "1.0f")]
+        [TestCase("float",   "((0.5))",  "0.5f")]
+        [TestCase("float",   "((1.e3))", "1.0e3f")]
+        [TestCase("decimal", "((0.))",   "0.0m")]
+        [TestCase("decimal", "((-1.5))", "-1.5m")]
+        [TestCase("double",  "((1.))",   "1.0")]
+        [TestCase("double",  "((1.e3))", "1.0e3")]
+        public void CleanUpDefault_SqlServerNumber_IsACompleteCSharpLiteral(string propertyType, string reported, string expectedDefault)
+        {
+            var column = CleanUp(DatabaseType.SqlServer, propertyType, reported);
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
+        }
+
+        [Test]
+        public void CleanUpDefault_FloatDefaultingToNull_HasNoCSharpDefault()
+        {
+            var column = CleanUp(DatabaseType.SqlServer, "float", "(NULL)");
+
+            Assert.That(column.Default, Is.Empty);
+        }
+
+        [TestCase("float",   "0.5f")]
+        [TestCase("decimal", "0.5m")]
+        [TestCase("double",  "0.5")]
+        [SetCulture("fr-FR")]
+        public void CleanUpDefault_MachineWithADecimalComma_ReadsTheDatabasesDecimalPoint(string propertyType, string expectedDefault)
+        {
+            var column = CleanUp(DatabaseType.SqlServer, propertyType, "((0.5))");
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
+        }
+
+        // These types have no literal in C#, so assigning the database's text to one does not compile.
+
+        [TestCase(DatabaseType.PostgreSQL, "NpgsqlInet",            "'0.0.0.0'::inet")]
+        [TestCase(DatabaseType.PostgreSQL, "BitArray",              "B'101'::\"bit\"")]
+        [TestCase(DatabaseType.PostgreSQL, "NpgsqlTsVector",        "''::tsvector")]
+        [TestCase(DatabaseType.PostgreSQL, "uint",                  "'0'::oid")]
+        [TestCase(DatabaseType.PostgreSQL, "double",                "'NaN'::double precision")]
+        [TestCase(DatabaseType.PostgreSQL, "float",                 "'Infinity'::real")]
+        [TestCase(DatabaseType.SqlServer,  "Hierarchy.HierarchyId", "'/1/'")]
+        [TestCase(DatabaseType.SqlServer,  "Hierarchy.HierarchyId", "0x58")]
+        public void CleanUpDefault_LiteralWithNoCSharpForm_IsLeftToTheDatabase(DatabaseType databaseType, string propertyType, string reported)
+        {
+            var column = CleanUp(databaseType, propertyType, reported);
+
+            Assert.That(column.Default, Is.Empty);
+            Assert.That(column.HasDefaultValueSql, Is.EqualTo(reported));
+        }
+
+        [Test]
+        public void CleanUpDefault_TypeWithNoLiteralDefaultingToNull_HasNoDefault()
+        {
+            var column = CleanUp(DatabaseType.PostgreSQL, "NpgsqlInet", "NULL::inet");
+
+            Assert.That(column.Default, Is.Empty);
+            Assert.That(column.HasDefaultValueSql, Is.Null.Or.Empty);
+        }
+
+        [TestCase(DatabaseType.PostgreSQL, "uint",  "0")]
+        [TestCase(DatabaseType.MySql,      "SByte", "-1")]
+        public void CleanUpDefault_NumberOnAnUnsignedOrSignedByteType_KeepsTheNumber(DatabaseType databaseType, string propertyType, string reported)
+        {
+            var column = CleanUp(databaseType, propertyType, reported);
+
+            Assert.That(column.Default, Is.EqualTo(reported));
+        }
+
+        // (StatusEnum) -1 is a subtraction to the C# compiler.
+
+        [TestCase("-1", "(StatusEnum) (-1)")]
+        [TestCase("1",  "(StatusEnum) 1")]
+        public void ApplyEnumTypeReplacement_ColumnWithADefault_CastsItOnce(string defaultValue, string expectedDefault)
+        {
+            var table = new Table(null, new Schema("dbo"), "Orders", false) { NameHumanCase = "Order" };
+            var column = new Column { DbName = "Status", NameHumanCase = "Status", PropertyType = "int", Default = defaultValue };
+            var definitions = new List<EnumDefinition> { new EnumDefinition { Schema = "dbo", Table = "Orders", Column = "Status", EnumType = "StatusEnum" } };
+
+            Settings.ApplyEnumTypeReplacement(column, table, definitions);
+            Settings.ApplyEnumTypeReplacement(column, table, definitions);
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
+        }
+
+        // Text cannot be cast to an enum. EF stores the member's name in a text column, so the default is one of them.
+
+        [TestCase("\"Open\"",        true,  "StatusEnum.Open")]
+        [TestCase("\"open\"",        true,  "StatusEnum.Open")]
+        [TestCase("\"In Progress\"", true,  "StatusEnum.InProgress")]
+        [TestCase("\"in_progress\"", true,  "StatusEnum.InProgress")]
+        [TestCase("\"24 Hours\"",    true,  "StatusEnum.C24Hours")]
+        [TestCase("\"OPEN\"",        false, "StatusEnum.OPEN")]
+        [TestCase("\"default\"",     false, "StatusEnum.@default")]
+        [TestCase("@\"N\\A\"",      false, "StatusEnum.NA")]
+        [TestCase("\"1\"",           true,  "(StatusEnum) 1")]
+        [TestCase("\"-1\"",          true,  "(StatusEnum) (-1)")]
+        [TestCase("\"\"",            true,  "")]
+        public void ApplyEnumTypeReplacement_TextColumnWithADefault_NamesTheMember(string defaultValue, bool pascalCase, string expectedDefault)
+        {
+            Settings.UsePascalCaseForEnumMembers = pascalCase;
+            var table = new Table(null, new Schema("dbo"), "Orders", false) { NameHumanCase = "Order" };
+            var column = new Column { DbName = "Status", NameHumanCase = "Status", PropertyType = "string", Default = defaultValue };
+            var definitions = new List<EnumDefinition> { new EnumDefinition { Schema = "dbo", Table = "Orders", Column = "Status", EnumType = "StatusEnum" } };
+
+            Settings.ApplyEnumTypeReplacement(column, table, definitions);
+            Settings.ApplyEnumTypeReplacement(column, table, definitions);
+
+            Assert.That(column.Default, Is.EqualTo(expectedDefault));
         }
     }
 }

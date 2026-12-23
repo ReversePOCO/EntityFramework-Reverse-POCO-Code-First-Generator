@@ -2884,7 +2884,7 @@ namespace Efrpg.V3TestE1
             EventProcessorEventFilters = new FakeDbSet<EventProcessorEventFilter>("Id");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             FFRS_Cvs = new FakeDbSet<FFRS_Cv>("BatchUid", "Cvid");
-            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("FinancialInstitutionCode");
+            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("Code", "FinancialInstitutionCode");
             FkTest_SmallDecimalTestAttributes = new FakeDbSet<FkTest_SmallDecimalTestAttribute>("FkId");
             Footers = new FakeDbSet<Footer>("Id");
             ForeignKeyIsNotEnforceds = new FakeDbSet<ForeignKeyIsNotEnforced>("Id");
@@ -4920,8 +4920,8 @@ namespace Efrpg.V3TestE1
     // FinancialInstitutionOffice
     public class FinancialInstitutionOffice
     {
-        public Guid Code { get; set; } // Code
-        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key via unique index UniqueOfficeName_FinancialInstitutionOffice)
+        public Guid Code { get; set; } // Code (Primary key)
+        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key)
         public string OfficeName { get; set; } // OfficeName (length: 200)
     }
 
@@ -5530,24 +5530,12 @@ namespace Efrpg.V3TestE1
         public int? ParentTableAId { get; set; } // ParentTableAId
         public string TableBDesc { get; set; } // TableBDesc (length: 20)
 
-        // Reverse navigation
-
-        /// <summary>
-        /// Parent (One-to-One) TableB pointed by [TableB].([TableAId], [TableBId]) (ParentTableB_Hierarchy)
-        /// </summary>
-        public virtual TableB TableB2 { get; set; } // TableB.ParentTableB_Hierarchy
-
         // Foreign keys
 
         /// <summary>
         /// Parent TableA pointed by [TableB].([TableAId]) (FK_TableA_CompositeKey_Req)
         /// </summary>
-        public virtual TableA TableA_TableAId { get; set; } // FK_TableA_CompositeKey_Req
-
-        /// <summary>
-        /// Parent TableB pointed by [TableB].([TableAId], [TableBId]) (ParentTableB_Hierarchy)
-        /// </summary>
-        public virtual TableB TableB1 { get; set; } // ParentTableB_Hierarchy
+        public virtual TableA TableA { get; set; } // FK_TableA_CompositeKey_Req
     }
 
     // table with duplicate column names
@@ -6941,9 +6929,9 @@ namespace Efrpg.V3TestE1
         public FinancialInstitutionOfficeConfiguration(string schema)
         {
             ToTable("FinancialInstitutionOffice", schema);
-            HasKey(x => x.FinancialInstitutionCode);
+            HasKey(x => new { x.Code, x.FinancialInstitutionCode });
 
-            Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired();
+            Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.None);
             Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.None);
             Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar").IsOptional().HasMaxLength(200);
         }
@@ -7779,8 +7767,7 @@ namespace Efrpg.V3TestE1
             Property(x => x.TableBDesc).HasColumnName(@"TableBDesc").HasColumnType("varchar").IsOptional().IsUnicode(false).HasMaxLength(20);
 
             // Foreign keys
-            HasRequired(a => a.TableA_TableAId).WithMany(b => b.TableBs).HasForeignKey(c => c.TableAId).WillCascadeOnDelete(false); // FK_TableA_CompositeKey_Req
-            HasRequired(a => a.TableB1).WithOptional(b => b.TableB2).WillCascadeOnDelete(false); // ParentTableB_Hierarchy
+            HasRequired(a => a.TableA).WithMany(b => b.TableBs).HasForeignKey(c => c.TableAId).WillCascadeOnDelete(false); // FK_TableA_CompositeKey_Req
         }
     }
 

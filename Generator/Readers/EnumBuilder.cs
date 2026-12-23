@@ -11,6 +11,7 @@ namespace Efrpg.Readers
     public static class EnumBuilder
     {
         private static readonly Regex RemoveNonAlphaNumeric = new Regex(@"[^\w\d\s_-]", RegexOptions.Compiled);
+        private static readonly Regex Whitespace = new Regex(@"\s+", RegexOptions.Compiled);
 
         public static List<Enumeration> Build(List<EnumerationSettings> specs, List<RawEnum> rawEnums)
         {
@@ -40,16 +41,13 @@ namespace Efrpg.Readers
                     var group = string.Empty;
                     if (!string.IsNullOrEmpty(e.GroupField))
                     {
-                        group = (rawRow.Group ?? string.Empty).Trim();
-                        group = RemoveNonAlphaNumeric.Replace(group, string.Empty);
-                        group = (Settings.UsePascalCaseForEnumMembers ? Inflector.ToTitleCase(group) : group).Replace(" ", string.Empty).Trim();
+                        group = CleanName((rawRow.Group ?? string.Empty).Trim());
                     }
 
                     if (!enumDict.ContainsKey(group))
                         enumDict.Add(group, new List<EnumerationMember>());
 
-                    name = RemoveNonAlphaNumeric.Replace(name, string.Empty);
-                    name = (Settings.UsePascalCaseForEnumMembers ? Inflector.ToTitleCase(name) : name).Replace(" ", string.Empty).Trim();
+                    name = CleanName(name);
                     if (string.IsNullOrEmpty(name))
                         continue;
 
@@ -72,9 +70,11 @@ namespace Efrpg.Readers
                     if (string.IsNullOrEmpty(description) && e.GenerateDescriptionFromName)
                         description = Inflector.ToHumanCase(Inflector.AddUnderscores(name));
 
-                    var member = new EnumerationMember(name, value, allValues);
+                    // "In Progress" and "InProgress" are two rows, but only one name
+                    var key = NamingHelper.MakeUnique(ToIdentifier(name), enumDict[group].Select(x => x.Key).ToList());
+                    var member = new EnumerationMember(key, value, allValues);
                     if (!string.IsNullOrEmpty(description))
-                        member.Attributes.Add("[Description(\"" + description.Replace("\"", "\\\"") + "\")]");
+                        member.Attributes.Add("[Description(\"" + CSharpString.Escape(description) + "\")]");
 
                     enumDict[group].Add(member);
                 }
@@ -82,11 +82,33 @@ namespace Efrpg.Readers
                 foreach (var v in enumDict)
                 {
                     if (v.Value.Any())
-                        result.Add(new Enumeration(e.Name.Replace("{GroupField}", v.Key), v.Value));
+                        result.Add(new Enumeration(ToIdentifier(e.Name.Replace("{GroupField}", v.Key)), v.Value));
                 }
             }
 
             return result;
+        }
+
+        // The member this text would be given in a generated enum
+        public static string MemberName(string text)
+        {
+            return ToIdentifier(CleanName(text.Trim()));
+        }
+
+        private static string CleanName(string name)
+        {
+            name = RemoveNonAlphaNumeric.Replace(name, string.Empty);
+            return (Settings.UsePascalCaseForEnumMembers ? Inflector.ToTitleCase(name) : name).Replace(" ", string.Empty).Trim();
+        }
+
+        private static string ToIdentifier(string name)
+        {
+            name = Whitespace.Replace(name, string.Empty).Replace('-', '_');
+            if (name.Length > 0 && char.IsDigit(name[0]))
+                return "C" + name; // As NamingHelper.CleanUp does for a table or column
+
+            // The list also holds Task, which is a perfectly good name for an enum member
+            return name.Length > 0 && char.IsLower(name[0]) && NamingHelper.ReservedKeywords.Contains(name) ? "@" + name : name;
         }
     }
 }

@@ -376,6 +376,36 @@ namespace Generator.Tests.Unit
                 result);
         }
 
+        [TestCase("'two\nlines'",      "string value = \"two\\nlines\"")]
+        [TestCase("N'two\r\nlines'",   "string value = \"two\\r\\nlines\"")]
+        [TestCase("N'two\u2028lines'", "string value = \"two\\u2028lines\"")]
+        public void WriteStoredProcFunctionParams_StringDefaultHoldingALineBreak_IsEscaped(string defaultValue, string expected)
+        {
+            _sut.Parameters = new List<StoredProcedureParameter>
+            {
+                new StoredProcedureParameter { Mode = StoredProcedureParameterMode.In, PropertyType = "string", NameHumanCase = "value", Ordinal = 1, HasDefault = true, DefaultValue = defaultValue }
+            };
+
+            var result = _sut.WriteStoredProcFunctionParams(false, false);
+
+            Assert.That(result, Is.EqualTo(expected));
+        }
+
+        [TestCase("decimal", "1.",  "decimal? value = 1.0m")]
+        [TestCase("float",   "-1.", "float? value = -1.0f")]
+        [TestCase("double",  "1.",  "double? value = 1.0")]
+        public void WriteStoredProcFunctionParams_DefaultEndingInItsDecimalPoint_IsACompleteCSharpLiteral(string propertyType, string defaultValue, string expected)
+        {
+            _sut.Parameters = new List<StoredProcedureParameter>
+            {
+                new StoredProcedureParameter { Mode = StoredProcedureParameterMode.In, PropertyType = propertyType, NameHumanCase = "value", Ordinal = 1, HasDefault = true, DefaultValue = defaultValue }
+            };
+
+            var result = _sut.WriteStoredProcFunctionParams(false, false);
+
+            Assert.That(result, Is.EqualTo(expected));
+        }
+
         [Test]
         [Description("Issue #859 - DB defaults break the tail: only contiguous trailing defaults become optional")]
         public void WriteStoredProcFunctionParams_WithDbDefaults_OnlyTailBecomesOptional()

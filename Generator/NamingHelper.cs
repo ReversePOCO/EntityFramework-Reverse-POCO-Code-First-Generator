@@ -87,7 +87,10 @@ namespace Efrpg
             if (replacedCharacter)
                 str = sb.ToString();
 
-            str = RemoveNonAlphaNumeric.Replace(str, string.Empty);
+            var cleaned = RemoveNonAlphaNumeric.Replace(str, string.Empty);
+
+            // Nothing survives when the name is only emoji, which are surrogate pairs rather than symbols
+            str = cleaned.Length > 0 ? cleaned : string.Concat(str.Select(c => ((int) c).ToString()));
             if (char.IsDigit(str[0]))
                 str = "C" + str;
 

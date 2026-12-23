@@ -15,9 +15,9 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Configuration
         public void Configure(EntityTypeBuilder<FinancialInstitutionOffice> builder)
         {
             builder.ToTable("FinancialInstitutionOffice", "dbo");
-            builder.HasKey(x => x.FinancialInstitutionCode);
+            builder.HasKey(x => new { x.Code, x.FinancialInstitutionCode });
 
-            builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired();
+            builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar(200)").IsRequired(false).HasMaxLength(200);
 

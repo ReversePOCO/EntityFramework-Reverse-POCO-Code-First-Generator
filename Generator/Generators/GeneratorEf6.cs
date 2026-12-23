@@ -91,7 +91,7 @@ namespace Efrpg.Generators
             }
 
             var sb = new StringBuilder(255);
-            sb.AppendFormat(".HasColumnName(@\"{0}\")", c.DbName);
+            sb.AppendFormat(".HasColumnName(@\"{0}\")", CSharpString.EscapeVerbatim(c.DbName));
 
             var excludedHasColumnType = string.Empty;
             if (!Settings.UseDataAnnotations && !string.IsNullOrEmpty(c.SqlPropertyType))
@@ -214,7 +214,7 @@ namespace Efrpg.Generators
             var sb = new StringBuilder(255);
             var properties = new List<string>();
 
-            sb.Append($"new IndexAttribute(\"{rawIndex.IndexName}\", {rawIndex.KeyOrdinal})");
+            sb.Append($"new IndexAttribute(\"{CSharpString.Escape(rawIndex.IndexName)}\", {rawIndex.KeyOrdinal})");
             if (rawIndex.IsUnique)
                 properties.Add("IsUnique = true");
             if (rawIndex.IsClustered)
@@ -241,7 +241,9 @@ namespace Efrpg.Generators
 
             if (withMany || pkIsUnique || fkHasUniqueConstraint)
             {
-                if (fkIsNullable || isNotEnforced)
+                // A disabled constraint may have no parent row, but EF6 rejects the whole model when the foreign key of an
+                // optional relationship is a property that cannot be null.
+                if (fkIsNullable || (isNotEnforced && fkCols.All(c => c.Hidden)))
                     return "HasOptional";
 
                 return "HasRequired";
@@ -263,6 +265,10 @@ namespace Efrpg.Generators
             switch (relationship)
             {
                 case Relationship.OneToOne:
+                    // The table being configured holds the foreign key, so it is the dependent end.
+                    if (fkCols.All(c => c.Hidden))
+                        return string.Format(".{0}({1}).Map(c => c.MapKey({2}))", hasMethod == "HasOptional" ? "WithOptionalDependent" : "WithOptional", withParam, mapKey);
+
                     if (hasMethod == "HasOptional")
                         return string.Format(".WithOptionalPrincipal({0})", withParam);
                     return string.Format(".WithOptional({0})", withParam);

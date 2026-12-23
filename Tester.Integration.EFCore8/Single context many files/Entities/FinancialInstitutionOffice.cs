@@ -14,8 +14,8 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Entities
     // FinancialInstitutionOffice
     public class FinancialInstitutionOffice
     {
-        public Guid Code { get; set; } // Code
-        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key via unique index UniqueOfficeName_FinancialInstitutionOffice)
+        public Guid Code { get; set; } // Code (Primary key)
+        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key)
         public string OfficeName { get; set; } // OfficeName (length: 200)
     }
 

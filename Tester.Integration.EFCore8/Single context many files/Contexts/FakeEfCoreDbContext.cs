@@ -196,7 +196,7 @@ namespace Tester.Integration.EFCore8.Single_context_many_files.Contexts
             EventProcessorEventFilters = new FakeDbSet<EventProcessorEventFilter>("Id");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             FFRS_Cvs = new FakeDbSet<FFRS_Cv>("BatchUid", "Cvid");
-            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("FinancialInstitutionCode");
+            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("Code", "FinancialInstitutionCode");
             FkTest_SmallDecimalTestAttributes = new FakeDbSet<FkTest_SmallDecimalTestAttribute>("FkId");
             Footers = new FakeDbSet<Footer>("Id");
             ForeignKeyIsNotEnforceds = new FakeDbSet<ForeignKeyIsNotEnforced>("Id");

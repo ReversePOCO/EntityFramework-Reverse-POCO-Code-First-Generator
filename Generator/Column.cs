@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -13,6 +14,7 @@ namespace Efrpg
         public bool OverrideModifier = false; // Adds 'override' to the property declaration
         public List<string> Attributes = new List<string>(); // List of attributes to add to this columns poco property
         public bool Hidden; // If true, does not generate any code for this column.
+        public bool IsShadowProperty; // Hidden, but part of a foreign key, which EF Core maps without a property on the entity.
         public bool ExistsInBaseClass; // If true, does not generate the property for this column as it will exist in a base class
 
         public int Scale;
@@ -168,17 +170,15 @@ namespace Efrpg
 
             // PostgreSQL reports a column default with its type cast attached: 'Hello world'::character varying,
             // NULL::character varying, '{}'::text[]. The cast has to come off before the value becomes C#, or it
-            // ends up inside the generated string literal - and before the unicode prefix strip below, which would
-            // otherwise read NULL::character varying as an N-prefixed literal and eat the leading N. Only
-            // PostgreSQL: in T-SQL :: is a static method call, as in hierarchyid::GetRoot().
+            // ends up inside the generated string literal. Only PostgreSQL: in T-SQL :: is a static method call, as in
+            // hierarchyid::GetRoot().
             var isPostgres = Settings.DatabaseType == DatabaseType.PostgreSQL;
             var rawDefault = Default;
             if (isPostgres)
                 Default = StripPostgresCast(Default);
 
-            // Remove unicode prefix
-            if (IsUnicode && Default.StartsWith("N") &&
-                !Default.Equals("NULL", StringComparison.InvariantCultureIgnoreCase))
+            // Remove unicode prefix. MySQL reports a literal without its quotes, so there a leading N is part of the value
+            if (IsUnicode && Settings.DatabaseType != DatabaseType.MySql && Default.StartsWith("N'", StringComparison.Ordinal))
                 Default = Default.Substring(1, Default.Length - 1);
 
             // Save raw SQL default (brackets and unicode prefix removed) before C# conversion. PostgreSQL keeps
@@ -224,6 +224,7 @@ namespace Efrpg
             }
 
             var quotedLiteral = QuotedLiteral.Match(Default);
+            var isBitLiteral = quotedLiteral.Success && char.ToLowerInvariant(Default[0]) == 'b';
             if (quotedLiteral.Success)
                 Default = string.Format("\"{0}\"", quotedLiteral.Groups["value"].Value.Replace("''", "'"));
 
@@ -233,6 +234,12 @@ namespace Efrpg
             switch (lowerPropertyType)
             {
                 case "bool":
+                    if (lower == "null")
+                    {
+                        DefaultSql = string.Empty;
+                        Default = string.Empty;
+                        break;
+                    }
                     Default = (Default == "0" || lower == "\"0\"" || lower == "\"false\"" || lower == "false") ? "false" : "true";
                     break;
 
@@ -247,7 +254,7 @@ namespace Efrpg
                     // MySQL reports a literal unquoted, so there a leading double quote is part of the value
                     if (Default.First() != '"' || (Settings.DatabaseType == DatabaseType.MySql && !quotedLiteral.Success))
                         Default = string.Format("\"{0}\"", Default);
-                    if (Default.Contains('\\') || Default.Contains('\r') || Default.Contains('\n'))
+                    if (Default.IndexOfAny(new[] { '\\', '\r', '\n', '\u0085', '\u2028', '\u2029' }) >= 0)
                         Default = string.Format("@\"{0}\"",
                             Default.Substring(1, Default.Length - 2)
                                 .Replace("\"", "\"\"")); // #893 A verbatim literal escapes a double quote by doubling it
@@ -268,6 +275,17 @@ namespace Efrpg
                 case "system.guid":
                     if (Default.First() == '\"' && Default.Last() == '\"' && Default.Length > 2)
                         Default = Default.Substring(1, Default.Length - 2);
+                    if (isBitLiteral)
+                        Default = BitLiteral.IsMatch(Default) ? Convert.ToUInt64(Default, 2).ToString(CultureInfo.InvariantCulture) : string.Empty;
+                    if (lowerPropertyType == "double" || lowerPropertyType == "float" || lowerPropertyType == "decimal")
+                    {
+                        Default = CompleteDecimalPoint(Default);
+                        if (NotANumber.IsMatch(Default))
+                        {
+                            HasDefaultValueSql = DefaultSql;
+                            Default = string.Empty;
+                        }
+                    }
                     break;
 
                 case "byte[]":
@@ -276,6 +294,18 @@ namespace Efrpg
                 case "nettopologysuite.geometries.point":
                 case "nettopologysuite.geometries.geometry":
                     DefaultSql = string.Empty;
+                    Default = string.Empty;
+                    break;
+
+                default:
+                    // inet, bit, tsvector, hierarchyid and the like. A number is the only literal C# could assign to any of
+                    // them, and only to oid or tinyint.
+                    if (NumericLiteral.IsMatch(Default))
+                        break;
+                    if (lower == "null")
+                        DefaultSql = string.Empty;
+                    else
+                        HasDefaultValueSql = DefaultSql;
                     Default = string.Empty;
                     break;
             }
@@ -292,19 +322,19 @@ namespace Efrpg
             {
                 case "long":
                     long l;
-                    if (!long.TryParse(Default, out l))
+                    if (!long.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out l))
                         Default = string.Empty;
                     break;
 
                 case "short":
                     short s;
-                    if (!short.TryParse(Default, out s))
+                    if (!short.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out s))
                         Default = string.Empty;
                     break;
 
                 case "int":
                     int i;
-                    if (!int.TryParse(Default, out i))
+                    if (!int.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out i))
                         Default = string.Empty;
                     break;
 
@@ -345,23 +375,21 @@ namespace Efrpg
 
                 case "double":
                     double d;
-                    if (!double.TryParse(Default, out d))
+                    if (!double.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                         Default = string.Empty;
-                    if (Default.ToLowerInvariant().EndsWith("."))
-                        Default += "0";
                     break;
 
                 case "float":
                     float f;
-                    if (!float.TryParse(Default, out f))
+                    if (!float.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out f))
                         Default = string.Empty;
-                    if (!Default.ToLowerInvariant().EndsWith("f"))
+                    else
                         Default += "f";
                     break;
 
                 case "decimal":
                     decimal dec;
-                    if (!decimal.TryParse(Default, out dec))
+                    if (!decimal.TryParse(Default, NumberStyles.Float, CultureInfo.InvariantCulture, out dec))
                         Default = string.Empty;
                     else
                         Default += "m";
@@ -369,7 +397,7 @@ namespace Efrpg
 
                 case "byte":
                     byte b;
-                    if (!byte.TryParse(Default, out b))
+                    if (!byte.TryParse(Default, NumberStyles.Integer, CultureInfo.InvariantCulture, out b))
                         Default = string.Empty;
                     break;
 
@@ -432,12 +460,23 @@ namespace Efrpg
 
         private static readonly Regex NumericLiteral = new Regex(@"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$");
         private static readonly Regex HexLiteral     = new Regex(@"^0[xX][0-9A-Fa-f]*$");
+        private static readonly Regex BitLiteral     = new Regex(@"^[01]{1,64}$");
+        private static readonly Regex NotANumber     = new Regex(@"^[+-]?(?:nan|inf|infinity)$", RegexOptions.IgnoreCase);
+        private static readonly Regex TrailingPoint  = new Regex(@"\.(?!\d)");
 
         // What a MySQL default looks like when it is an expression: a function call or a date keyword. Only used
         // with an efrpg older than 1.2.0, which does not pass on the catalogue's own DEFAULT_GENERATED flag.
         private static readonly Regex MySqlExpressionText =
             new Regex(@"^(?:[A-Za-z_][\w$.]*\s*\(.*\)|current_(?:timestamp|date|time)|localtime(?:stamp)?)$",
                 RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        /// <summary>
+        ///     SQL accepts 1. and 1.e3 as numbers. C# needs a digit after the point.
+        /// </summary>
+        public static string CompleteDecimalPoint(string number)
+        {
+            return TrailingPoint.Replace(number, ".0");
+        }
 
         /// <summary>
         ///     True when the default is SQL to be run by the database rather than a literal value.
@@ -584,7 +623,7 @@ namespace Efrpg
             switch (elementType.ToLowerInvariant())
             {
                 case "string":
-                    return "\"" + element.Replace("\"", "\\\"") + "\"";
+                    return "\"" + CSharpString.Escape(element) + "\"";
 
                 case "int":
                 case "long":

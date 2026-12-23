@@ -245,12 +245,17 @@ namespace Efrpg
                     string.Compare(x.FkSchema, Schema.DbName, StringComparison.OrdinalIgnoreCase) == 0)
                 .ToList();
 
-            // Each column must have a foreign key, therefore check column and foreign key counts match
-            if (foreignKeys.Select(x => x.FkColumn).Distinct().Count() != 2)
+            // One foreign key over both columns makes this the child of a single table, not a join between two
+            if (foreignKeys.GroupBy(x => x.ConstraintName).Any(x => x.Count() > 1))
                 return;
 
-            var left = foreignKeys[0];
-            var right = foreignKeys[1];
+            // Each column must have a foreign key. If one has several, its first is the one used
+            var foreignKeyPerColumn = foreignKeys.GroupBy(x => x.FkColumn).Select(x => x.First()).ToList();
+            if (foreignKeyPerColumn.Count != 2)
+                return;
+
+            var left = foreignKeyPerColumn[0];
+            var right = foreignKeyPerColumn[1];
             if (!left.IncludeReverseNavigation || !right.IncludeReverseNavigation)
                 return;
 
@@ -267,15 +272,20 @@ namespace Efrpg
             var rightPropName = rightTable.GetUniqueForeignKeyName(false, leftTable.NameHumanCase, left, checkForFkNameClashes, false, Relationship.ManyToOne); // relationship from the mapping table to each side is Many-to-One
             rightPropName = _filter.MappingTableRename(DbName, rightTable.NameHumanCase, rightPropName);
 
-            leftTable.AddMappingConfiguration(left, right, leftPropName, rightPropName, includeSchema, leftTable.NameHumanCase, rightTable.NameHumanCase);
+            leftTable.AddMappingConfiguration(left, right, leftPropName, rightPropName, includeSchema, leftTable.NameHumanCaseWithSuffix(), rightTable.NameHumanCaseWithSuffix());
 
             IsMapping = true;
             rightTable.AddReverseNavigation(Relationship.ManyToMany, leftTable, rightPropName, null, null, this);
             leftTable.AddReverseNavigation(Relationship.ManyToMany, rightTable, leftPropName, null, null, this);
         }
 
-        private void AddMappingConfiguration(ForeignKey left, ForeignKey right, string leftPropName, string rightPropName, bool includeSchema, string leftNameHumanCase, string rightNameHumanCase)
+        private void AddMappingConfiguration(ForeignKey left, ForeignKey right, string leftPropName, string rightPropName, bool includeSchema, string leftClassName, string rightClassName)
         {
+            var schema = !includeSchema ? string.Empty : ", \"" + CSharpString.Escape(left.FkSchema) + "\"";
+            var tableName = CSharpString.Escape(left.FkTableName);
+            var leftColumn = CSharpString.Escape(left.FkColumn);
+            var rightColumn = CSharpString.Escape(right.FkColumn);
+
             if (Settings.IsEf6())
             {
                 MappingConfiguration.Add(string.Format(@"HasMany(t => t.{0}).WithMany(t => t.{1}).Map(m =>
@@ -283,8 +293,7 @@ namespace Efrpg
             m.ToTable(""{2}""{5});
             m.MapLeftKey(""{3}"");
             m.MapRightKey(""{4}"");
-        }});", leftPropName, rightPropName, left.FkTableName, left.FkColumn, right.FkColumn,
-                    !includeSchema ? string.Empty : ", \"" + left.FkSchema + "\""));
+        }});", leftPropName, rightPropName, tableName, leftColumn, rightColumn, schema));
 
                 return;
             }
@@ -295,8 +304,7 @@ namespace Efrpg
                 MappingConfiguration.Add(string.Format(@"HasMany<{6}>(t => t.{0}).WithMany(t => t.{1}).UsingEntity<Dictionary<string, object>>(""{2}"",
                 j => j.HasOne<{6}>().WithMany().HasForeignKey(""{4}""),
                 j => j.HasOne<{5}>().WithMany().HasForeignKey(""{3}""),
-                j => j.ToTable(""{2}""{7}));", leftPropName, rightPropName, right.FkTableName, left.FkColumn, right.FkColumn,
-                    leftNameHumanCase, rightNameHumanCase, !includeSchema ? string.Empty : ", \"" + left.FkSchema + "\""));
+                j => j.ToTable(""{2}""{7}));", leftPropName, rightPropName, tableName, leftColumn, rightColumn, leftClassName, rightClassName, schema));
             }
         }
 
@@ -312,7 +320,7 @@ namespace Efrpg
                 sb.AppendLine(attribute);
 
             if (Settings.UseDataAnnotations)
-                sb.AppendLine($"[Table(\"{DbName}\", Schema = \"{Schema.DbName}\")]");
+                sb.AppendLine($"[Table(\"{CSharpString.Escape(DbName)}\", Schema = \"{CSharpString.Escape(Schema.DbName)}\")]");
 
             if (Settings.UseDataAnnotations &&
                 !Settings.IsEf6() &&

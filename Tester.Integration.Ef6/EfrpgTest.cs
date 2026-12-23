@@ -3661,9 +3661,9 @@ namespace Tester.Integration.Ef6
     // FinancialInstitutionOffice
     public class FinancialInstitutionOffice
     {
-        public Guid Code { get; set; } // Code
+        public Guid Code { get; set; } // Code (Primary key)
         public const string CodeField = "Code";
-        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key via unique index UniqueOfficeName_FinancialInstitutionOffice)
+        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key)
         public const string FinancialInstitutionCodeField = "FinancialInstitutionCode";
         public string OfficeName { get; set; } // OfficeName (length: 200)
         public const string OfficeNameField = "OfficeName";
@@ -4406,24 +4406,12 @@ namespace Tester.Integration.Ef6
         public string TableBDesc { get; set; } // TableBDesc (length: 20)
         public const string TableBDescField = "TableBDesc";
 
-        // Reverse navigation
-
-        /// <summary>
-        /// Parent (One-to-One) TableB pointed by [TableB].([TableAId], [TableBId]) (ParentTableB_Hierarchy)
-        /// </summary>
-        public TableB TableB2 { get; set; } // TableB.ParentTableB_Hierarchy
-
         // Foreign keys
 
         /// <summary>
         /// Parent TableA pointed by [TableB].([TableAId]) (FK_TableA_CompositeKey_Req)
         /// </summary>
-        public TableA TableA_TableAId { get; set; } // FK_TableA_CompositeKey_Req
-
-        /// <summary>
-        /// Parent TableB pointed by [TableB].([TableAId], [TableBId]) (ParentTableB_Hierarchy)
-        /// </summary>
-        public TableB TableB1 { get; set; } // ParentTableB_Hierarchy
+        public TableA TableA { get; set; } // FK_TableA_CompositeKey_Req
     }
 
     // table with duplicate column names
@@ -5884,9 +5872,9 @@ namespace Tester.Integration.Ef6
         public FinancialInstitutionOfficeConfiguration(string schema)
         {
             ToTable("FinancialInstitutionOffice", schema);
-            HasKey(x => x.FinancialInstitutionCode);
+            HasKey(x => new { x.Code, x.FinancialInstitutionCode });
 
-            Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired();
+            Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.None);
             Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier").IsRequired().HasDatabaseGeneratedOption(DatabaseGeneratedOption.None);
             Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar").IsOptional().HasMaxLength(200);
         }
@@ -6724,8 +6712,7 @@ namespace Tester.Integration.Ef6
             Property(x => x.TableBDesc).HasColumnName(@"TableBDesc").HasColumnType("varchar").IsOptional().IsUnicode(false).HasMaxLength(20);
 
             // Foreign keys
-            HasRequired(a => a.TableA_TableAId).WithMany(b => b.TableBs).HasForeignKey(c => c.TableAId).WillCascadeOnDelete(false); // FK_TableA_CompositeKey_Req
-            HasRequired(a => a.TableB1).WithOptional(b => b.TableB2).WillCascadeOnDelete(false); // ParentTableB_Hierarchy
+            HasRequired(a => a.TableA).WithMany(b => b.TableBs).HasForeignKey(c => c.TableAId).WillCascadeOnDelete(false); // FK_TableA_CompositeKey_Req
         }
     }
 

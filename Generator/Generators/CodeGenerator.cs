@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security;
 using Efrpg.FileManagement;
 using Efrpg.Filtering;
+using Efrpg.Readers;
 using Efrpg.TemplateModels;
 using Efrpg.Templates;
 
@@ -74,17 +75,17 @@ namespace Efrpg.Generators
                             ? sp.WriteStoredProcFunctionCallSql()
                             : sp.ReturnModels.Count == 1
                             ? // exec
-                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()).Trim()
-                            : string.Format("[{0}].[{1}]", sp.Schema.DbName, sp.DbName),
+                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()).Trim()
+                            : string.Format("[{0}].[{1}]", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName)),
                         !returnsProcResult
                             ? sp.WriteStoredProcFunctionCallSql()
                             : sp.ReturnModels.Count == 0
                             ? // Async exec
-                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()).Trim()
+                            string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()).Trim()
                             : sp.ReturnModels.Count == 1
                                 ?
-                                string.Format("EXEC [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()).Trim()
-                                : string.Format("[{0}].[{1}]", sp.Schema.DbName, sp.DbName),
+                                string.Format("EXEC [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()).Trim()
+                                : string.Format("[{0}].[{1}]", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName)),
                         sp.WriteStoredProcReturnModelName(_filter),
                         sp.WriteStoredProcFunctionSqlParameterAnonymousArray(true, true, false),
                         sp.WriteStoredProcFunctionSqlParameterAnonymousArray(false, true, false),
@@ -96,7 +97,7 @@ namespace Efrpg.Generators
                         sp.ReturnModels.Count,
                         !returnsProcResult
                             ? sp.WriteStoredProcFunctionCallSql()
-                            : string.Format("EXEC @procResult = [{0}].[{1}] {2}", sp.Schema.DbName, sp.DbName, sp.WriteStoredProcFunctionSqlAtParams()),
+                            : string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(sp.Schema.DbName), CSharpString.Escape(sp.DbName), sp.WriteStoredProcFunctionSqlAtParams()),
                         !string.IsNullOrEmpty(sp.Error),
                         sp.Error ?? string.Empty
                     )
@@ -135,8 +136,8 @@ namespace Efrpg.Generators
                         tvf.WriteStoredProcReturnModelName(_filter),
                         tvf.WriteStoredProcFunctionParams(false, true),
                         tvf.WriteStoredProcFunctionParams(false, false),
-                        tvf.DbName,
-                        tvf.Schema.DbName,
+                        CSharpString.Escape(tvf.DbName),
+                        CSharpString.Escape(tvf.Schema.DbName),
                         isEfCore ? tvf.WriteStoredProcFunctionDeclareSqlParameter(false) : tvf.WriteTableValuedFunctionDeclareSqlParameter(),
                         isEfCore
                             ? tvf.WriteStoredProcFunctionSqlParameterAnonymousArray(false, false)
@@ -187,8 +188,8 @@ namespace Efrpg.Generators
                         svf.Parameters.Where(x => x.Mode == StoredProcedureParameterMode.Out).OrderBy(x => x.Ordinal).FirstOrDefault()?.PropertyType,
                         svf.WriteStoredProcFunctionParams(false, true),
                         svf.WriteStoredProcFunctionParams(false, false),
-                        svf.DbName,
-                        svf.Schema.DbName
+                        CSharpString.Escape(svf.DbName),
+                        CSharpString.Escape(svf.Schema.DbName)
                     )
                     {
                         DbFunctionArguments = svf.WriteDbFunctionArguments()
@@ -272,10 +273,12 @@ namespace Efrpg.Generators
                    (_hasTables || _hasStoredProcs || _hasTableValuedFunctions || _hasScalarValuedFunctions);
         }
 
+        // The factory calls the context's parameterless constructor. With that turned off only a partial class can supply one.
         private bool CanWriteFactory()
         {
             return Settings.ElementsToGenerate.HasFlag(Elements.Context) &&
                    Settings.AddIDbContextFactory &&
+                   (Settings.AddParameterlessConstructorToDbContext || Settings.DbContextClassIsPartial()) &&
                    (_hasTables || _hasStoredProcs || _hasTableValuedFunctions || _hasScalarValuedFunctions);
         }
 
@@ -439,7 +442,9 @@ namespace Efrpg.Generators
                 addSaveChanges = !Settings.UseInheritedBaseInterfaceFunctions,
                 tableValuedFunctions = _tableValuedFunctions,
                 scalarValuedFunctions = _scalarValuedFunctions,
-                Sequences = _filter.Sequences,
+                Sequences = _filter.Sequences
+                    .Select(x => new RawSequence(CSharpString.Escape(x.Schema), CSharpString.Escape(x.Name), x.DataType, x.StartValue, x.IncrementValue, x.MinValue, x.MaxValue, x.IsCycleEnabled == "true"))
+                    .ToList(),
                 hasTableValuedFunctions = _hasTableValuedFunctions && _filter.IncludeTableValuedFunctions,
                 hasScalarValuedFunctions = _hasScalarValuedFunctions && _filter.IncludeScalarValuedFunctions,
                 IncludeObjectContextConstructor = !Settings.DbContextBaseClass.Contains("IdentityDbContext"),
@@ -457,7 +462,7 @@ namespace Efrpg.Generators
                 SqlParameter = Settings.SqlParameter(),
                 SqlParameterValue = Settings.SqlParameterValue(),
                 Triggers = _tables.Where(x => !string.IsNullOrEmpty(x.Table.TriggerName) || x.Table.Columns.Any(c => c.IsComputed))
-                                                                .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = x.Table.TriggerName ?? "HasComputedColumn" }).ToList(),
+                                                                .Select(x => new Trigger { TableName = x.Table.NameHumanCaseWithSuffix(), TriggerName = CSharpString.Escape(x.Table.TriggerName) ?? "HasComputedColumn" }).ToList(),
                 MemoryOptimisedTables = _tables.Where(x => x.Table.IsMemoryOptimised).Select(x => x.Table.NameHumanCaseWithSuffix()).ToList()
             };
 
@@ -481,11 +486,11 @@ namespace Efrpg.Generators
             return new TemporalTable
             {
                 TableName            = table.NameHumanCaseWithSuffix(),
-                HistoryTableName     = temporal.HistoryTableName,
-                HistorySchemaName    = temporal.HistorySchemaName,
-                PeriodStartColumn    = temporal.PeriodStartColumn,
+                HistoryTableName     = CSharpString.Escape(temporal.HistoryTableName),
+                HistorySchemaName    = CSharpString.Escape(temporal.HistorySchemaName),
+                PeriodStartColumn    = CSharpString.Escape(temporal.PeriodStartColumn),
                 PeriodStartPrecision = periodStartColumn.DateTimePrecision,
-                PeriodEndColumn      = temporal.PeriodEndColumn,
+                PeriodEndColumn      = CSharpString.Escape(temporal.PeriodEndColumn),
                 PeriodEndPrecision   = periodEndColumn.DateTimePrecision,
             };
         }
@@ -511,8 +516,8 @@ namespace Efrpg.Generators
             foreach (var checkConstraint in named)
             {
                 mappings.Add(string.Format("builder.ToTable(tb => tb.HasCheckConstraint(\"{0}\", @\"{1}\"));",
-                    checkConstraint.Name.Replace("\\", "\\\\").Replace("\"", "\\\""),
-                    checkConstraint.Definition.Replace("\"", "\"\"")));
+                    CSharpString.Escape(checkConstraint.Name),
+                    CSharpString.EscapeVerbatim(checkConstraint.Definition)));
             }
 
             return mappings;
@@ -812,7 +817,7 @@ namespace Efrpg.Generators
 
             var IsEfCore8Plus = Settings.IsEfCore8Plus();
 
-            var foreignKeys = columns.SelectMany(x => x.ConfigFk).OrderBy(o => o).ToList();
+            var foreignKeys = columnsQuery.Where(x => x.Hidden).Concat(columns).SelectMany(x => x.ConfigFk).OrderBy(o => o).ToList();
             var primaryKey = _generator.PrimaryKeyModelBuilder(table);
 
             var indexes = _generator.IndexModelBuilder(table);
@@ -829,17 +834,17 @@ namespace Efrpg.Generators
                     ? CreateTemporalTable(table)
                     : null,
                 UseHasNoKey = IsEfCore8Plus && table.IsView && !table.HasPrimaryKey,
-                Name = table.DbName,
+                Name = CSharpString.Escape(table.DbName),
                 ToTableOrView = (IsEfCore8Plus && table.IsView && !table.HasPrimaryKey) ? "ToView" : "ToTable",
                 ConfigurationClassName = table.NameHumanCaseWithSuffix() + Settings.ConfigurationClassName,
                 NameHumanCaseWithSuffix = table.NameHumanCaseWithSuffix(),
-                Schema = table.Schema.DbName,
+                Schema = CSharpString.Escape(table.Schema.DbName),
                 PrimaryKeyNameHumanCase = primaryKey ?? table.PrimaryKeyNameHumanCase(),
                 NotUsingDataAnnotations = !Settings.UseDataAnnotations,
                 HasSchema = !string.IsNullOrEmpty(table.Schema.DbName),
                 ClassModifier = Settings.ConfigurationClassesModifiers,
                 ClassComment = table.WriteComments(),
-                Columns = columns.Select(x => x.Config).ToList(),
+                Columns = columnsQuery.Where(x => x.IsShadowProperty).Concat(columns).Select(x => x.Config).ToList(),
                 HasReverseNavigation = table.ReverseNavigationProperty.Count > 0,
                 UsesDictionary = table.UsesDictionary,
                 HasSpatial = table.Columns.Any(x => x.IsSpatial),

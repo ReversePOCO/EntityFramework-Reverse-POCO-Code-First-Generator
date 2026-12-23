@@ -397,7 +397,7 @@
       "type": "bool",
       "kind": "bool",
       "section": "Other settings",
-      "help": "EF6 only. If true, then DbContext will have a default (parameter-less) constructor which automatically passes in the connection string name, if false then no parameter-less constructor will be created.",
+      "help": "If true, then DbContext will have a default (parameter-less) constructor, which for EF6 passes in the connection string name. If false, then no parameter-less constructor will be created.",
       "defaultValue": "true",
       "inDatabaseTt": true,
       "commentedOut": false,

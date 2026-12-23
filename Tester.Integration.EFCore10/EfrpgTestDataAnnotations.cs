@@ -2702,7 +2702,7 @@ namespace V10EfrpgTestDataAnnotations
             EventProcessorEventFilters = new FakeDbSet<EventProcessorEventFilter>("Id");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             FFRS_Cvs = new FakeDbSet<FFRS_Cv>("BatchUid", "Cvid");
-            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("FinancialInstitutionCode");
+            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("Code", "FinancialInstitutionCode");
             FkTest_SmallDecimalTestAttributes = new FakeDbSet<FkTest_SmallDecimalTestAttribute>("FkId");
             Footers = new FakeDbSet<Footer>("Id");
             ForeignKeyIsNotEnforceds = new FakeDbSet<ForeignKeyIsNotEnforced>("Id");
@@ -5739,10 +5739,11 @@ namespace V10EfrpgTestDataAnnotations
     [Table("FinancialInstitutionOffice", Schema = "dbo")]
     public class FinancialInstitutionOffice
     {
-        public Guid Code { get; set; } // Code
+        [DatabaseGenerated(DatabaseGeneratedOption.None)]
+        public Guid Code { get; set; } // Code (Primary key)
 
         [DatabaseGenerated(DatabaseGeneratedOption.None)]
-        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key via unique index UniqueOfficeName_FinancialInstitutionOffice)
+        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key)
         public string OfficeName { get; set; } // OfficeName (length: 200)
     }
 
@@ -7698,7 +7699,7 @@ namespace V10EfrpgTestDataAnnotations
     {
         public void Configure(EntityTypeBuilder<FinancialInstitutionOffice> builder)
         {
-            builder.HasKey(x => x.FinancialInstitutionCode);
+            builder.HasKey(x => new { x.Code, x.FinancialInstitutionCode });
 
             builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier");
             builder.Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier");

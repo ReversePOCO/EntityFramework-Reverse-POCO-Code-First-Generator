@@ -109,7 +109,7 @@ namespace Efrpg.Generators
             }
 
             var sb = new StringBuilder(255);
-            sb.AppendFormat(".HasColumnName(@\"{0}\")", c.DbName);
+            sb.AppendFormat(".HasColumnName(@\"{0}\")", CSharpString.EscapeVerbatim(c.DbName));
 
             var doNotSpecifySize = false;
             if (!c.IsMaxLength && c.MaxLength > 0)
@@ -215,6 +215,10 @@ namespace Efrpg.Generators
                 if (!string.IsNullOrEmpty(config))
                     c.OwnedEntityConfig = string.Format("b.Property(x => x.{0}){1};{2}", c.OwnedEntityPropertyName, config, excludedHasColumnType);
             }
+            else if (c.IsShadowProperty)
+            {
+                c.Config = string.Format("builder.Property<{0}>(\"{1}\"){2};{3}", c.WrapIfNullable(), c.NameHumanCase, config, excludedHasColumnType);
+            }
             else if (!string.IsNullOrEmpty(config) && !c.ExcludePropertyConfiguration)
             {
                 c.Config = string.Format("builder.Property(x => x.{0}){1};{2}", c.NameHumanCase, config, excludedHasColumnType);
@@ -256,7 +260,7 @@ namespace Efrpg.Generators
             sb.Append(defaultKey);
 
             sb.Append(".HasName(\"");
-            sb.Append(indexName);
+            sb.Append(CSharpString.Escape(indexName));
             sb.Append("\")");
 
             // IsClustered() lives in the SQL Server provider. MySQL reports every InnoDB primary key as clustered.
@@ -320,7 +324,7 @@ namespace Efrpg.Generators
 
                 if (isAlternateKey)
                 {
-                    sb.AppendFormat(").HasName(\"{0}\");", indexName);
+                    sb.AppendFormat(").HasName(\"{0}\");", CSharpString.Escape(indexName));
                     indexes.Add(sb.ToString());
                     continue;
                 }
@@ -328,7 +332,7 @@ namespace Efrpg.Generators
                 // The name goes in HasIndex itself. HasIndex(x => x.A) returns the one unnamed index on A every time, so a
                 // second index on the same columns would rename the first rather than add another.
                 sb.Append(", \"");
-                sb.Append(indexName);
+                sb.Append(CSharpString.Escape(indexName));
                 sb.Append("\")"); // Close bracket for HasIndex()
 
                 if (indexesForName.All(x => x.IsUnique) || indexesForName.All(x => x.IsUniqueConstraint))
@@ -424,7 +428,7 @@ namespace Efrpg.Generators
 
         protected override string GetForeignKeyConstraintName(string foreignKeyConstraintName)
         {
-            return string.Format(".HasConstraintName(\"{0}\")", foreignKeyConstraintName);
+            return string.Format(".HasConstraintName(\"{0}\")", CSharpString.Escape(foreignKeyConstraintName));
         }
     }
 }

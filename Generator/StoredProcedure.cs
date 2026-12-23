@@ -247,7 +247,7 @@ namespace Efrpg
                 if (propertyType == "string")
                 {
                     var str = raw.Substring(1, raw.Length - 2).Replace("''", "'");
-                    return "\"" + str.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+                    return "\"" + CSharpString.Escape(str) + "\"";
                 }
                 return "null"; // DateTime?, Guid?, etc. stored as SQL string literals → null
             }
@@ -259,7 +259,7 @@ namespace Efrpg
                 if (propertyType == "string")
                 {
                     var str = raw.Substring(2, raw.Length - 3).Replace("''", "'");
-                    return "\"" + str.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+                    return "\"" + CSharpString.Escape(str) + "\"";
                 }
                 return "null";
             }
@@ -274,14 +274,14 @@ namespace Efrpg
 
             // decimal / float: only emit if the raw value is actually numeric
             if (propertyType == "decimal?" || propertyType == "decimal")
-                return IsSqlNumericLiteral(raw) ? raw + "m" : "null";
+                return IsSqlNumericLiteral(raw) ? Column.CompleteDecimalPoint(raw) + "m" : "null";
             if (propertyType == "float?" || propertyType == "float")
-                return IsSqlNumericLiteral(raw) ? raw + "f" : "null";
+                return IsSqlNumericLiteral(raw) ? Column.CompleteDecimalPoint(raw) + "f" : "null";
 
             // Remaining integer/floating-point value types: only emit a raw numeric literal.
             // Anything else (getdate(), newid(), expressions, etc.) falls back to null.
             if (IsCSharpNumericValueType(propertyType))
-                return IsSqlNumericLiteral(raw) ? raw : "null";
+                return IsSqlNumericLiteral(raw) ? Column.CompleteDecimalPoint(raw) : "null";
 
             // All other types (DateTime, DateTimeOffset, Guid, TimeSpan, DateOnly, TimeOnly,
             // string with non-string default, byte[], object, spatial types, etc.) → null.
@@ -413,7 +413,7 @@ namespace Efrpg
                     return string.Format("CALL {0}({1})", name, string.Join(", ", parameters.Select(p => "@" + p.Name)));
 
                 default:
-                    return string.Format("EXEC @procResult = [{0}].[{1}] {2}", Schema.DbName, DbName, WriteStoredProcFunctionSqlAtParams());
+                    return string.Format("EXEC @procResult = [{0}].[{1}] {2}", CSharpString.Escape(Schema.DbName), CSharpString.Escape(DbName), WriteStoredProcFunctionSqlAtParams());
             }
         }
 
@@ -435,13 +435,13 @@ namespace Efrpg
             switch (Settings.DatabaseType)
             {
                 case DatabaseType.SqlServer:
-                    return string.Join(".", parts.Select(x => "[" + x + "]"));
+                    return string.Join(".", parts.Select(x => "[" + CSharpString.Escape(x) + "]"));
 
                 case DatabaseType.MySql:
-                    return string.Join(".", parts.Select(x => "`" + x + "`"));
+                    return string.Join(".", parts.Select(x => "`" + CSharpString.Escape(x) + "`"));
 
                 default:
-                    return string.Join(".", parts.Select(x => "\\\"" + x + "\\\""));
+                    return string.Join(".", parts.Select(x => "\\\"" + CSharpString.Escape(x.Replace("\"", "\"\"")) + "\\\""));
             }
         }
 
@@ -453,7 +453,7 @@ namespace Efrpg
             if (Settings.DatabaseType == DatabaseType.Oracle && DbName.Contains('.'))
                 return string.Format("\"{0}\", IsBuiltIn = true", WriteStoredProcFunctionQualifiedName());
 
-            return string.Format("\"{0}\", \"{1}\"", DbName, Schema.DbName);
+            return string.Format("\"{0}\", \"{1}\"", CSharpString.Escape(DbName), CSharpString.Escape(Schema.DbName));
         }
 
         public string WriteNetCoreTableValuedFunctionsSqlAtParams()
@@ -775,7 +775,7 @@ namespace Efrpg
                 var sanitized = SanitizeReturnColumnName(rawName);
                 var effectiveName = sanitized.TrimStart('@');
                 if (effectiveName != rawName)
-                    mappings.Add(string.Format("modelBuilder.{0}<{1}>().Property(e => e.{2}).HasColumnName(\"{3}\");", builderCmd, returnModelName, sanitized, rawName));
+                    mappings.Add(string.Format("modelBuilder.{0}<{1}>().Property(e => e.{2}).HasColumnName(\"{3}\");", builderCmd, returnModelName, sanitized, CSharpString.Escape(rawName)));
 
                 // When the generated file is NRT-enabled but this DB-nullable reference-type property is still emitted
                 // without a '?' (AllowNullStrings=false with NullableReverseNavigationProperties=true, or a type such
@@ -825,7 +825,7 @@ namespace Efrpg
             // When UseDataAnnotations=false, HasColumnName is emitted in OnModelCreating instead.
             var effectiveName = columnName.TrimStart('@');
             if (Settings.UseDataAnnotations && effectiveName != rawColumnName)
-                attributeLines.AppendFormat("[Column(\"{0}\")]{1}    ", rawColumnName, Environment.NewLine);
+                attributeLines.AppendFormat("[Column(\"{0}\")]{1}    ", CSharpString.Escape(rawColumnName), Environment.NewLine);
 
             // [Precision(p, s)] for decimal/numeric columns on EF Core with data annotations.
             // Precision/scale are set by EnrichFirstResultSetWithPrecision when SQL Server 2012+ is detected.

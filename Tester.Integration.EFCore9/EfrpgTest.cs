@@ -2713,7 +2713,7 @@ namespace V9EfrpgTest
             EventProcessorEventFilters = new FakeDbSet<EventProcessorEventFilter>("Id");
             ExpressionDefaults = new FakeDbSet<ExpressionDefault>("Id");
             FFRS_Cvs = new FakeDbSet<FFRS_Cv>("BatchUid", "Cvid");
-            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("FinancialInstitutionCode");
+            FinancialInstitutionOffices = new FakeDbSet<FinancialInstitutionOffice>("Code", "FinancialInstitutionCode");
             FkTest_SmallDecimalTestAttributes = new FakeDbSet<FkTest_SmallDecimalTestAttribute>("FkId");
             Footers = new FakeDbSet<Footer>("Id");
             ForeignKeyIsNotEnforceds = new FakeDbSet<ForeignKeyIsNotEnforced>("Id");
@@ -5574,8 +5574,8 @@ namespace V9EfrpgTest
     // FinancialInstitutionOffice
     public class FinancialInstitutionOffice
     {
-        public Guid Code { get; set; } // Code
-        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key via unique index UniqueOfficeName_FinancialInstitutionOffice)
+        public Guid Code { get; set; } // Code (Primary key)
+        public Guid FinancialInstitutionCode { get; set; } // FinancialInstitutionCode (Primary key)
         public string OfficeName { get; set; } // OfficeName (length: 200)
     }
 
@@ -7403,9 +7403,9 @@ namespace V9EfrpgTest
         public void Configure(EntityTypeBuilder<FinancialInstitutionOffice> builder)
         {
             builder.ToTable("FinancialInstitutionOffice", "dbo");
-            builder.HasKey(x => x.FinancialInstitutionCode);
+            builder.HasKey(x => new { x.Code, x.FinancialInstitutionCode });
 
-            builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired();
+            builder.Property(x => x.Code).HasColumnName(@"Code").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.FinancialInstitutionCode).HasColumnName(@"FinancialInstitutionCode").HasColumnType("uniqueidentifier").IsRequired().ValueGeneratedNever();
             builder.Property(x => x.OfficeName).HasColumnName(@"OfficeName").HasColumnType("nvarchar(200)").IsRequired(false).HasMaxLength(200);
 

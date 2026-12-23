@@ -742,30 +742,25 @@ namespace Efrpg.Generators
                     if (t.PrimaryKeys.Any())
                         continue; // Already has a primary key, ignore this unique index / constraint
 
-                    // Find unique indexes for table
-                    var uniqueIndexKeys = t.Indexes
+                    // Take the key from the unique index with the fewest columns, but only if every one of its columns can
+                    // be in a key. The index is unique as a whole: without one of its columns the rest identify nothing.
+                    var keyIndex = t.Indexes
                         .Where(x => (x.IsUnique || x.IsPrimaryKey || x.IsUniqueConstraint) && !IsFiltered(x))
                         .OrderBy(o => o.ColumnCount)
-                        .ThenBy(o => o.KeyOrdinal);
+                        .ThenBy(o => o.KeyOrdinal)
+                        .GroupBy(x => x.IndexName)
+                        .Select(g => new { IndexName = g.Key, Columns = g.Select(key => t.Columns.Find(x => x.DbName == key.ColumnName)).ToList() })
+                        .FirstOrDefault(x => x.Columns.All(c => c != null && !c.IsNullable && !c.Hidden));
 
-                    // Process only the first index with the lowest unique column count
-                    string indexName = null;
-                    foreach (var key in uniqueIndexKeys)
+                    if (keyIndex == null)
+                        continue;
+
+                    foreach (var col in keyIndex.Columns)
                     {
-                        if (indexName == null)
-                            indexName = key.IndexName;
-
-                        if (indexName != key.IndexName)
-                            break; // First unique index with lowest column count has been processed, exit.
-
-                        var col = t.Columns.Find(x => x.DbName == key.ColumnName);
-                        if (col != null && !col.IsNullable && !col.Hidden && !col.IsPrimaryKey)
-                        {
-                            col.IsPrimaryKey = true;
-                            col.IsUniqueConstraint = true;
-                            col.IsUnique = true;
-                            col.UniqueIndexName = indexName;
-                        }
+                        col.IsPrimaryKey = true;
+                        col.IsUniqueConstraint = true;
+                        col.IsUnique = true;
+                        col.UniqueIndexName = keyIndex.IndexName;
                     }
                 }
             }
@@ -773,17 +768,13 @@ namespace Efrpg.Generators
 
         private void AddForeignKeysToFilters(List<RawForeignKey> rawForeignKeys)
         {
-            if (rawForeignKeys == null || !rawForeignKeys.Any())
-                return;
-
+            // A database with no foreign keys still goes through all of this, as AddExtraForeignKeys may add some
             foreach (var filterKeyValuePair in FilterList.GetFilters())
             {
                 var filter = filterKeyValuePair.Value;
                 var fks = new List<RawForeignKey>();
-                fks.AddRange(rawForeignKeys/*.OrderBy(x => x.SortOrder).ThenBy(x => x.FkTableName).ThenBy(x => x.PkTableName)*/);
-
-                if (!fks.Any())
-                    continue;
+                if (rawForeignKeys != null)
+                    fks.AddRange(rawForeignKeys/*.OrderBy(x => x.SortOrder).ThenBy(x => x.FkTableName).ThenBy(x => x.PkTableName)*/);
 
                 var foreignKeys = new List<ForeignKey>();
                 foreach (var rawForeignKey in fks)
@@ -1006,7 +997,7 @@ namespace Efrpg.Generators
                 return;
 
             var commentsInSummaryBlock = Settings.IncludeExtendedPropertyComments == CommentsStyle.InSummaryBlock;
-            var multiLine = new Regex("[\r\n]+", RegexOptions.Compiled);
+            var multiLine = new Regex("[\r\n\u0085\u2028\u2029]+", RegexOptions.Compiled);
             var whiteSpace = new Regex("\\s+", RegexOptions.Compiled);
 
             foreach (var filterKeyValuePair in FilterList.GetFilters())
@@ -1486,13 +1477,12 @@ namespace Efrpg.Generators
 
         private void ProcessForeignKeys(List<ForeignKey> fkList, bool checkForFkNameClashes, IDbContextFilter filter)
         {
-            var constraints = fkList.Select(x => x.FkSchema + "." + x.ConstraintName).Distinct();
+            // The table is part of what identifies a foreign key. PostgreSQL only makes the name unique within its table, and
+            // a partition's foreign key always has the same name as its parent's.
+            var constraints = fkList.GroupBy(x => new { x.FkSchema, x.FkTableName, x.ConstraintName }).ToList();
             foreach (var constraint in constraints)
             {
-                var foreignKeys = fkList
-                    .Where(x => string.Format("{0}.{1}", x.FkSchema, x.ConstraintName).Equals(constraint, StringComparison.InvariantCultureIgnoreCase))
-                    .ToList();
-
+                var foreignKeys = constraint.ToList();
                 var foreignKey = foreignKeys.First();
                 var fkTable = filter.Tables.GetTable(foreignKey.FkTableName, foreignKey.FkSchema);
                 if (fkTable == null || fkTable.IsMapping || !fkTable.HasForeignKey)
@@ -1514,26 +1504,6 @@ namespace Efrpg.Generators
                 if (!fkCols.Any())
                     continue;
 
-                if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() || AllowFkToNonPrimaryKey())
-                {
-                    // Check FK has same number of columns as the primary key it points to
-                    var pks = pkTable.PrimaryKeys.OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
-                    var cols = fkCols.Select(x => x.Column).OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
-
-                    if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() && pks.Length != cols.Length)
-                    {
-                        // Also check unique constraints
-                        if (!AllowFkToNonPrimaryKey())
-                            continue;
-
-                        if (!fkCols.All(x => x.ForeignKey.HasUniqueConstraint))
-                            continue;
-                    }
-
-                    if (!AllowFkToNonPrimaryKey() && pks.Where((pk, n) => pk.PropertyType != cols[n].PropertyType).Any())
-                        continue;
-                }
-
                 var pkCols = foreignKeys.Select(x => new ColumnAndForeignKey
                 {
                     ForeignKey = x,
@@ -1546,7 +1516,32 @@ namespace Efrpg.Generators
                 if (!pkCols.Any())
                     continue;
 
-                var allPkColsArePrimaryKeys = pkCols.All(c => c.Column.IsPrimaryKey);
+                // EF6 maps a foreign key as properties or, when they are hidden, as columns with MapKey. It cannot mix the two.
+                if (Settings.IsEf6() && fkCols.Any(x => x.Column.Hidden) && !fkCols.All(x => x.Column.Hidden))
+                    continue;
+
+                if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() || AllowFkToNonPrimaryKey())
+                {
+                    // Check FK has same number of columns as the primary key it points to
+                    var pks = pkTable.PrimaryKeys.OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
+                    var cols = fkCols.Select(x => x.Column).OrderBy(x => x.PropertyType).ThenBy(y => y.DbName).ToArray();
+
+                    if (FkMustHaveSameNumberOfColumnsAsPrimaryKey() && pks.Length != cols.Length)
+                    {
+                        // Also check unique constraints and indexes
+                        if (!AllowFkToNonPrimaryKey())
+                            continue;
+
+                        if (!fkCols.All(x => x.ForeignKey.HasUniqueConstraint) && UniqueIndexOnExactly(pkTable, pkCols.Select(x => x.Column).ToList()) == null)
+                            continue;
+                    }
+
+                    if (!AllowFkToNonPrimaryKey() && pks.Where((pk, n) => pk.PropertyType != cols[n].PropertyType).Any())
+                        continue;
+                }
+
+                // A unique index can also be on only part of the primary key
+                var allPkColsArePrimaryKeys = pkCols.All(c => c.Column.IsPrimaryKey) && pkCols.Select(c => c.Column).Distinct().Count() == pkTable.PrimaryKeys.Count();
                 if (!AllowFkToNonPrimaryKey() && !allPkColsArePrimaryKeys)
                     continue; // Cannot have a FK to a non-primary key
 
@@ -1554,16 +1549,29 @@ namespace Efrpg.Generators
                 if (relationship == Relationship.DoNotUse)
                     continue;
 
+                // EF6 maps a one-to-one by joining the two primary keys, so a foreign key on any other unique column would
+                // find the parent that happens to share the child's key. Many-to-one is the only mapping that names the
+                // columns while they are also properties of the entity.
+                if (relationship == Relationship.OneToOne && Settings.IsEf6() && !fkCols.All(x => x.Column.Hidden) && !IsSharedPrimaryKey(fkTable, pkTable, fkCols, pkCols))
+                {
+                    // It rejects the whole model when the many-to-one foreign key is the primary key, which leaves no way to
+                    // map one whose columns are in a different order from the parent's.
+                    if (fkTable.PrimaryKeys.Count() == fkCols.Count && fkCols.All(x => x.Column.IsPrimaryKey))
+                        continue;
+
+                    relationship = Relationship.ManyToOne;
+                }
+
                 AlignForeignKeyTypes(fkCols, pkCols);
 
                 var pkTableHumanCaseWithSuffix = pkTable.NameHumanCaseWithSuffix();//foreignKey.PkTableHumanCase(pkTable.Suffix);
                 var pkTableHumanCase = foreignKey.PkTableHumanCase(null);
-                var fkHasUniqueConstraint = pkCols.All(x => x.ForeignKey.HasUniqueConstraint) && relationship == Relationship.OneToOne;
+                var fkHasUniqueConstraint = relationship == Relationship.OneToOne;
 
-                // HasPrincipalKey makes the principal columns an alternate key, which EF Core makes required, so it would refuse
-                // to track a parent row with a null in one.
-                var compositePrincipalKey = pkCols.Count > 1 && !allPkColsArePrimaryKeys;
-                if ((fkHasUniqueConstraint || compositePrincipalKey) && pkCols.Any(x => x.Column.IsNullable))
+                // HasPrincipalKey makes the principal columns an alternate key, which EF Core makes required. It refuses to
+                // build the model when one is mapped as optional, and could not track a parent row with a null in it. A hidden
+                // one is not a property of the parent, so there is nothing to make a key of.
+                if (!allPkColsArePrimaryKeys && pkCols.Any(x => x.Column.IsNullable || x.Column.Hidden))
                     continue;
 
                 var flipRelationship = FlipRelationship(relationship);
@@ -1605,15 +1613,25 @@ namespace Efrpg.Generators
                 firstFkCol.Column.EntityFk.Add(fkd);
 
                 string manyToManyMapping, mapKey;
-                if (foreignKeys.Count > 1)
+                if (!Settings.IsEf6() && fkCols.Any(x => x.Column.Hidden))
+                {
+                    // A hidden column is not a property of the entity, so the key is named in strings and the hidden part
+                    // of it is mapped as a shadow property. Left out, EF Core would make up a column name of its own.
+                    foreach (var fkCol in fkCols.Where(x => x.Column.Hidden))
+                        fkCol.Column.IsShadowProperty = true;
+
+                    manyToManyMapping = string.Join(", ", fkCols.Select(x => "\"" + x.Column.NameHumanCase + "\"").Distinct().ToArray());
+                    mapKey = string.Empty;
+                }
+                else if (foreignKeys.Count > 1)
                 {
                     manyToManyMapping = string.Format("c => new {{ {0} }}", string.Join(", ", fkCols.Select(x => "c." + x.Column.NameHumanCase).Distinct().ToArray()));
-                    mapKey = string.Format("{0}", string.Join(",", fkCols.Select(x => "\"" + x.Column.DbName + "\"").Distinct().ToArray()));
+                    mapKey = string.Format("{0}", string.Join(",", fkCols.Select(x => "\"" + CSharpString.Escape(x.Column.DbName) + "\"").Distinct().ToArray()));
                 }
                 else
                 {
                     manyToManyMapping = string.Format("c => c.{0}", firstFkCol.Column.NameHumanCase);
-                    mapKey = string.Format("\"{0}\"", firstFkCol.Column.DbName);
+                    mapKey = string.Format("\"{0}\"", CSharpString.Escape(firstFkCol.Column.DbName));
                 }
 
                 var primaryKeyColumns = string.Empty;
@@ -1628,7 +1646,7 @@ namespace Efrpg.Generators
                 var fkCols2 = fkCols.Select(c => c.Column).ToList();
                 var pkCols2 = pkCols.Select(c => c.Column).ToList();
 
-                var rel = GetRelationship(relationship, fkCols2, pkCols2, pkPropName, fkPropName, manyToManyMapping, mapKey, foreignKey.CascadeOnDelete, foreignKey.IncludeReverseNavigation, foreignKey.IsNotEnforced, foreignKey.ConstraintName, pkTableHumanCase, fkTable.NameHumanCaseWithSuffix(), primaryKeyColumns, fkHasUniqueConstraint);
+                var rel = GetRelationship(relationship, fkCols2, pkCols2, pkPropName, fkPropName, manyToManyMapping, mapKey, foreignKey.CascadeOnDelete, foreignKey.IncludeReverseNavigation, foreignKey.IsNotEnforced, foreignKey.ConstraintName, pkTableHumanCaseWithSuffix, fkTable.NameHumanCaseWithSuffix(), primaryKeyColumns, fkHasUniqueConstraint);
                 if (!string.IsNullOrEmpty(rel) && !allPkColsArePrimaryKeys)
                 {
                     var alternateKeyIndexName = UniqueIndexOnExactly(pkTable, pkCols2);
@@ -1729,6 +1747,15 @@ namespace Efrpg.Generators
                 return Relationship.OneToOne;
 
             return Relationship.ManyToOne;
+        }
+
+        // True when the foreign key is the whole of the child's primary key, in the same order as the parent's.
+        private static bool IsSharedPrimaryKey(Table fkTable, Table pkTable, List<ColumnAndForeignKey> fkCols, List<ColumnAndForeignKey> pkCols)
+        {
+            var childKey = fkTable.PrimaryKeys.Select(key => fkCols.FindIndex(x => x.Column == key));
+            var parentKey = pkTable.PrimaryKeys.Select(key => pkCols.FindIndex(x => x.Column == key));
+
+            return childKey.SequenceEqual(parentKey);
         }
 
         // The name of the unfiltered unique index or constraint whose key columns are exactly these, preferring a constraint.
@@ -2223,7 +2250,9 @@ namespace Efrpg.Generators
 
         private string ZapPassword(string conn)
         {
-            var rx = new Regex("password=[^\";]*", RegexOptions.Singleline | RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            // Providers also accept Pwd and PSW, and spaces around the equals sign. A quoted value can contain a semicolon,
+            // and a doubled quote inside one does not end it.
+            var rx = new Regex("(?:password|pwd|psw)\\s*=\\s*(?:\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|[^;]*);?", RegexOptions.IgnoreCase);
             return rx.Replace(conn, "password=**zapped**;");
         }
 
